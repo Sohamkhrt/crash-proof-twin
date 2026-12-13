@@ -7,5 +7,5 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 PRIO="${1:-10}"; SECS="${2:-15}"
-qssh "cd /data/vehicle && (nohup ./hog -p $PRIO -d $SECS >/tmp/hog.out 2>&1 </dev/null &) ; sleep 1; cat /tmp/hog.out" || true
+qssh "cd /system/opt/vehicle 2>/dev/null || cd /data/vehicle; (nohup ./hog -p $PRIO -d $SECS >/tmp/hog.out 2>&1 </dev/null &) ; sleep 1; cat /tmp/hog.out" || true
 echo "hog running at SCHED_RR $PRIO for ${SECS}s ..."
