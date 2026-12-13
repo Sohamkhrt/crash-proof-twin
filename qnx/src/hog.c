@@ -3,7 +3,8 @@
  * priority.  At the default priority (10, like any ordinary application) it
  * saturates every core yet cannot delay brake_ecu (priority 60).  Run it with
  * -p 70 to put it ABOVE brake_ecu and watch the deadline misses appear.
- *   usage: hog [-p prio] [-t threads]
+ *   usage: hog [-p prio] [-t threads] [-d seconds]
+ * Above brake priority it also starves sshd (prio 10), so always pass -d.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <pthread.h>
@@ -34,6 +35,7 @@ int main(int argc, char **argv)
     for (int i = 1; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "-p")) g_prio = atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "-t")) nthreads = atol(argv[i + 1]);
+        else if (!strcmp(argv[i], "-d")) alarm((unsigned)atoi(argv[i + 1])); /* self-terminate */
     }
     if (nthreads < 1) nthreads = 1;
     printf("hog: %ld threads at SCHED_RR %d\n", nthreads, g_prio);
