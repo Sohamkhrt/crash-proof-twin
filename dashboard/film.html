@@ -1,0 +1,514 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0
+     APEX launch film, minimal edition. Deterministic: await render(t) draws the frame for time t (seconds).
+     window.FILM exposes the scene table and sound cues; tools/film_audio.mjs builds the soundtrack from them. -->
+<html><head><meta charset="utf-8"><title>APEX · launch film</title>
+<style>
+:root{--red:#ff2b2b;--ink:#f5f5f2;--mid:#8a8a86;--dim:#3a3a38}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;color:var(--ink);
+  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:absolute;inset:0}
+.t{position:absolute;left:0;width:1920px;text-align:center;opacity:0;will-change:transform,opacity,filter;white-space:nowrap}
+.h1{font-size:112px;font-weight:600;letter-spacing:-3px;line-height:1.04}
+.h2{font-size:84px;font-weight:600;letter-spacing:-2px;line-height:1.08}
+.h3{font-size:46px;font-weight:500;letter-spacing:-.5px;color:var(--mid)}
+.mono{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:22px;letter-spacing:6px;text-transform:uppercase;color:var(--mid)}
+.red{color:var(--red)} .w{color:var(--ink)} .g{color:var(--mid)}
+.num{font-size:180px;font-weight:300;letter-spacing:-6px;line-height:1}
+.num small{font-size:54px;font-weight:400;letter-spacing:0;color:var(--mid);margin-left:10px}
+.cap{font-size:30px;font-weight:500;color:var(--mid);line-height:1.35}
+#gpwrap{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;opacity:0;transform-origin:50% 50%;border-radius:28px;
+  box-shadow:0 0 0 1px #ffffff22,0 40px 120px #000}
+#gp{width:1920px;height:1080px;display:block}
+#gpshade{position:absolute;inset:0;background:linear-gradient(90deg,#000000f2 0%,#000000d9 48%,#00000000 70%);opacity:0}
+.call{position:absolute;left:110px;width:900px;text-align:left;opacity:0;white-space:normal}
+</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="layer"></div>
+<canvas id="fg" width="1920" height="1080"></canvas>
+<script>
+'use strict';
+// ---------- timeline (seconds) ----------
+const S = {
+  open:[0,7.5], dead:[7.5,14], title:[14,22], arch:[22,34], ecus:[34,45], det:[45,53],
+  see:[53,56.5], play:[56.5,84], heal:[84,94.5], stats:[94.5,103], end:[103,112]
+};
+const DUR = 112;
+const REPO = new URLSearchParams(location.search).get('repo') || '';
+
+// ---------- easing ----------
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eio = (x) => (x = cl(x), x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const eout = (x) => (x = cl(x), 1 - Math.pow(1 - x, 4));
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// ---------- text elements: [id, scene, inAt, outAt, top, cls, html] ----------
+const TX = [
+  ['o1','open',1.2,6.9,380,'h1','A modern car runs on'],
+  ['o2','open',2.1,6.9,510,'h1','a hundred <span class="g">computers.</span>'],
+  ['d1','dead',8.0,13.6,150,'h2','Each one answers to a <span class="red">deadline.</span>'],
+  ['d2','dead',10.2,13.6,860,'mono','miss it by a few milliseconds and the car does the wrong thing'],
+  ['t2','title',16.6,21.6,690,'h3','A car’s ECUs, running live on <span class="w">QNX 8.0</span>'],
+  ['t3','title',17.6,21.6,790,'mono','QNX Global Hackathon · Automotive & Mobility'],
+  ['a1','arch',22.4,33.6,110,'h2','The car is a real racing game.'],
+  ['a2','arch',25.0,33.6,880,'cap','Every physics step, <span class="w">120 times a second</span>, its state goes into QNX.<br>The ECUs answer, and their commands go back into the car.'],
+  ['e1','ecus',34.4,44.6,110,'h2','Four ECUs. <span class="g">One bus.</span>'],
+  ['e2','ecus',37.2,44.6,900,'mono','separate posix processes · sched_fifo · can-style frames'],
+  ['x1','det',45.4,52.6,110,'h2','Fixed loops. <span class="g">Absolute deadlines.</span>'],
+  ['x2','det',48.6,52.6,850,'cap'," <span class=\"w\">clock_nanosleep(TIMER_ABSTIME)</span> — no drift, measured on every cycle."],
+  ['s1','see',53.3,56.3,420,'h1','Up close.'],
+  ['s2','see',54.0,56.3,580,'mono','photos from a real run · animated control logic'],
+  ['p1','play',57.2,61.3,330,'h2','The car.','left:1270px;width:560px;text-align:left'],
+  ['p2','play',57.7,61.3,450,'cap','<span class="w">APEX FORMULA</span>, a real racing game.<br>120 times a second it reports speed,<br>pedals, gear, RPM and all four wheels.','left:1270px;width:560px;text-align:left'],
+  ['c1','play',62.0,68.8,110,'h2','Wheelspin? <span class="red">Less throttle.</span>'],
+  ['c2','play',62.6,68.8,880,'cap','The rear wheels outrun the car. Within one 10 ms loop the traction ECU on QNX<br>cuts throttle inside the game, until the tyres grip again.'],
+  ['b1','play',69.5,76.3,110,'h2','Brake hard. <span class="red">Keep steering.</span>'],
+  ['b2','play',70.1,76.3,880,'cap','A locked wheel can’t steer. The ABS ECU sees the lock and pulses brake pressure<br>every 5 ms loop, so the wheels keep turning while the car stops.'],
+  ['q1','play',77.0,83.6,330,'h2','The cluster.','left:110px;width:900px;text-align:left'],
+  ['q2','play',77.5,83.6,450,'cap','Live from QNX: every intervention,<br>every loop’s jitter and deadline misses,<br>and every fault.','left:110px;width:900px;text-align:left'],
+  ['h1','heal',84.4,94.2,110,'h2','Break one. <span class="red">Watch it heal.</span>'],
+  ['h3','heal',89.6,94.2,880,'cap','Process isolation keeps the crash contained. <span class="w">The car never loses its brakes.</span>'],
+  ['k0','stats',95.0,102.6,150,'mono','measured on a laptop · qemu x86_64 · qnx sdp 8.0'],
+  ['n1','end',106.0,111.6,640,'h3','Real-time vehicle ECUs on <span class="w">QNX 8.0</span>'],
+  ['n2','end',107.0,111.6,760,'mono','open source · apache-2.0 + mit'],
+  ['n3','end',107.6,111.6,840,'mono', REPO ? REPO.replace(/^https?:\/\//,'') : 'qnx global hackathon 2026'],
+];
+// ECU columns, stats, gameplay callouts
+const ECUS = [
+  { n:'ENGINE', p:10, d:'Rev limiter, throttle cut' },
+  { n:'ABS', p:5, d:'Detects wheel lock, pulses brakes', red:true },
+  { n:'TRACTION', p:10, d:'Cuts power on wheelspin' },
+  { n:'GATEWAY', p:50, d:'Collects the bus, feeds the cluster' },
+];
+const STATS = [
+  { v:0.6, dp:1, u:'ms', l:'game → QNX → game<br>closed loop' },
+  { v:0, dp:0, u:'', l:'deadline misses<br>in an idle run' },
+  { v:150, dp:0, u:'ms', l:'ECU killed →<br>running again' },
+];
+
+// ---------- build DOM ----------
+const layer = document.getElementById('layer');
+const mk = (cls, html, style = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; d.style.cssText = style; layer.appendChild(d); return d; };
+const EL = TX.map(([id, sc, a, b, top, cls, html, st = '']) => ({ id, a, b, el: mk('t ' + cls, html, `top:${top}px;` + st) }));
+const ECU_EL = ECUS.map((e, i) => {
+  const x = 210 + i * 390;
+  return {
+    num: mk('t num', `${e.p}<small>ms</small>`, `left:${x}px;width:330px;text-align:left;top:330px` + (e.red ? ';color:var(--red)' : '')),
+    name: mk('t mono', e.n, `left:${x + 4}px;width:330px;text-align:left;top:300px;color:var(--ink)`),
+    desc: mk('t cap', e.d, `left:${x + 4}px;width:330px;text-align:left;top:530px;white-space:normal;font-size:26px`),
+  };
+});
+const ST_EL = STATS.map((s, i) => {
+  const x = 160 + i * 540;
+  return {
+    num: mk('t num', '', `left:${x}px;width:520px;top:380px;font-size:220px` + (i === 2 ? ';color:var(--red)' : '')),
+    lab: mk('t cap', s.l, `left:${x}px;width:520px;top:650px;white-space:normal`),
+  };
+});
+const HEAL_LABELS = ['ENGINE', 'ABS', 'TRACTION', 'GATEWAY'].map((n, i) => mk('t mono', n, `left:150px;width:300px;text-align:left;top:${318 + i * 130}px;color:var(--ink)`));
+const HEAL_STATE = ['ALIVE', 'DOWN', 'RESPAWNED', 'ALIVE'].map((n) => n);
+const healTag = mk('t mono', '', 'left:1405px;width:520px;text-align:left;top:448px;letter-spacing:4px');
+const healNote = mk('t mono', '', 'top:830px');
+
+// ---------- text animation ----------
+function textAnim(el, t, a, b, rise = 34) {
+  const kin = eout((t - a) / 1.0), kout = eio((t - (b - 0.7)) / 0.7);
+  const o = kin * (1 - kout);
+  el.style.opacity = o.toFixed(4);
+  el.style.filter = `blur(${((1 - kin) * 14 + kout * 10).toFixed(2)}px)`;
+  el.style.transform = `translateY(${((1 - kin) * rise - kout * 14).toFixed(2)}px)`;
+  return o;
+}
+function hide(el) { el.style.opacity = 0; }
+
+// ---------- canvas helpers ----------
+const c = document.getElementById('c'), x = c.getContext('2d');
+const fg = document.getElementById('fg'), y = fg.getContext('2d');
+const W = 1920, H = 1080;
+let seedState = 1; const rnd = (s) => { const v = Math.sin(s * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+function dotGrid(alpha, pitch = 32) {
+  if (alpha <= 0) return;
+  x.fillStyle = `rgba(255,255,255,${alpha})`;
+  for (let gy = pitch / 2; gy < H; gy += pitch) for (let gx = pitch / 2; gx < W; gx += pitch) { x.beginPath(); x.arc(gx, gy, 1.3, 0, 6.283); x.fill(); }
+}
+function dot(cx, cy, r, col) { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 6.283); x.fill(); }
+function glowDot(cx, cy, r, col, g = 24) { x.save(); x.shadowColor = col; x.shadowBlur = g; dot(cx, cy, r, col); x.restore(); }
+
+// 5x7 dot-matrix glyphs (original, drawn for this film)
+const G = {
+  A:['01110','10001','10001','11111','10001','10001','10001'], P:['11110','10001','10001','11110','10000','10000','10000'],
+  E:['11111','10000','10000','11110','10000','10000','11111'], X:['10001','10001','01010','00100','01010','10001','10001'],
+};
+function dotWord(word, cx, cy, pitch, r, k, seed, col = '#f5f5f2') {
+  const cols = word.length * 6 - 1, w0 = cx - (cols - 1) * pitch / 2, h0 = cy - 3 * pitch;
+  let idx = 0;
+  for (let li = 0; li < word.length; li++) {
+    const g = G[word[li]];
+    for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) {
+      if (g[gy][gx] !== '1') continue; idx++;
+      const tx = w0 + (li * 6 + gx) * pitch, ty = h0 + gy * pitch;
+      const d = rnd(seed + idx * 1.7), kk = eio(cl((k - d * 0.45) / 0.55));
+      const sx = tx + (rnd(seed + idx * 3.1) - .5) * 1500, sy = ty + (rnd(seed + idx * 5.3) - .5) * 900;
+      const px = lerp(sx, tx, kk), py = lerp(sy, ty, kk);
+      x.globalAlpha = cl(kk * 1.6); dot(px, py, r * (0.4 + 0.6 * kk), col);
+    }
+  }
+  // the red "status" dot, Nothing-style
+  x.globalAlpha = cl((k - 0.85) * 6); glowDot(w0 + cols * pitch + pitch * 0.6, h0 + 6 * pitch, r, '#ff2b2b', 30);
+  x.globalAlpha = 1;
+}
+function roundRect(px, py, w, h, r) { x.beginPath(); x.roundRect(px, py, w, h, r); }
+function sceneK(t, s, fi = 0.8, fo = 0.7) { const [a, b] = S[s]; return eout((t - a) / fi) * (1 - eio((t - (b - fo)) / fo)); }
+
+// ---------- scenes on canvas ----------
+function drawOpen(t) {
+  const k = sceneK(t, 'open');
+  // a single heartbeat dot, then the grid of "computers" fades in around it
+  const beat = Math.pow(Math.max(0, Math.sin((t - 0.2) * Math.PI * 1.25)), 12);
+  x.globalAlpha = k; glowDot(960, 760, 7 + beat * 4, '#ff2b2b', 20 + beat * 40);
+  const n = 100, kk = eout((t - 3.2) / 3);
+  for (let i = 0; i < n; i++) {
+    const gx = 960 + ((i % 20) - 9.5) * 30, gy = 830 + Math.floor(i / 20) * 30;
+    const a = cl(kk * 1.5 - rnd(i) * 0.6) * k; if (a <= 0) continue;
+    x.globalAlpha = a; dot(gx, gy, 3.2, i === 47 ? '#ff2b2b' : '#f5f5f2');
+  }
+  x.globalAlpha = 1;
+}
+function drawDeadline(t) {
+  const k = sceneK(t, 'dead'); if (k <= 0) return;
+  const cx = 960, cy = 560, R = 230, n = 60, sweep = ((t - 8) / 1.2) % 1, lit = Math.floor(sweep * n);
+  x.globalAlpha = k;
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI / 2 + i / n * Math.PI * 2, back = (lit - i + n) % n;
+    const a = back < 14 ? 1 - back / 14 : 0.12;
+    x.globalAlpha = k * a; dot(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R, i === lit ? 6 : 4.2, i === lit ? '#ff2b2b' : '#f5f5f2');
+  }
+  x.globalAlpha = k;
+  x.fillStyle = '#f5f5f2'; x.font = '300 150px "Segoe UI Variable Display","Segoe UI"'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('5', cx - 30, cy + 4); x.fillStyle = '#8a8a86'; x.font = '400 48px "Segoe UI Variable Display","Segoe UI"'; x.fillText('ms', cx + 62, cy + 30);
+  x.globalAlpha = 1;
+}
+function drawTitle(t) {
+  const [a, b] = S.title, k = (t - a - 0.3) / 2.2, out = eio((t - (b - 0.8)) / 0.8);
+  if (t < a || t > b) return;
+  x.save(); x.globalAlpha = 1 - out;
+  dotWord('APEX', 960, 430, 26, 9.5, k, 7);
+  x.restore();
+}
+function strokeReveal(path, k, col, w = 2, dash = null) {
+  if (k <= 0) return; x.save(); x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round';
+  const len = path.reduce((s, p, i) => i ? s + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0);
+  if (dash) x.setLineDash(dash); else { x.setLineDash([len * k, len + 10]); }
+  x.beginPath(); path.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); x.restore();
+}
+function along(path, f) {
+  const segs = []; let L = 0; for (let i = 1; i < path.length; i++) { const l = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); segs.push(l); L += l; }
+  let d = f * L; for (let i = 0; i < segs.length; i++) { if (d <= segs[i]) { const q = d / segs[i]; return [lerp(path[i][0], path[i + 1][0], q), lerp(path[i][1], path[i + 1][1], q)]; } d -= segs[i]; }
+  return path[path.length - 1];
+}
+function label(txt, px, py, col = '#8a8a86', size = 20, align = 'left', weight = 400, mono = true) {
+  x.fillStyle = col; x.textAlign = align; x.textBaseline = 'middle';
+  x.font = mono ? `${weight} ${size}px "Cascadia Mono",Consolas,monospace` : `${weight} ${size}px "Segoe UI Variable Display","Segoe UI"`;
+  if (mono) { x.letterSpacing = '5px'; txt = txt.toUpperCase(); } x.fillText(txt, px, py); x.letterSpacing = '0px';
+}
+function node(px, py, w, h, k, kind, name, col = '#f5f5f2') {
+  if (k <= 0) return; x.save(); x.globalAlpha = cl(k);
+  roundRect(px, py, w, h, 26); x.fillStyle = '#0b0b0b'; x.fill(); x.strokeStyle = '#ffffff30'; x.lineWidth = 1.5; x.stroke();
+  label(kind, px + 30, py + 38, '#8a8a86', 17); label(name, px + 30, py + h - 42, col, 38, 'left', 600, false);
+  x.restore();
+}
+function drawArch(t) {
+  const k = sceneK(t, 'arch'); if (k <= 0) return; const a = S.arch[0];
+  x.save(); x.globalAlpha = k;
+  const gk = eout((t - a - 0.8) / 0.9), bk = eout((t - a - 1.6) / 0.9), qk = eout((t - a - 2.4) / 0.9);
+  // QNX box
+  if (qk > 0) {
+    x.save(); x.globalAlpha = k * qk; roundRect(1100, 250, 700, 540, 30); x.fillStyle = '#070707'; x.fill(); x.strokeStyle = '#ffffff30'; x.setLineDash([2, 9]); x.lineWidth = 2; x.stroke(); x.setLineDash([]);
+    label('qnx sdp 8.0 · qemu x86_64', 1140, 292, '#f5f5f2', 18);
+    x.restore();
+  }
+  // bus + ECUs inside
+  const busK = eio((t - a - 3.2) / 1.0);
+  strokeReveal([[1200, 520], [1740, 520]], busK * k, '#f5f5f2', 2.5);
+  if (busK > 0) { x.globalAlpha = k * busK; label('can bus', 1760, 492, '#8a8a86', 15, 'right'); }
+  const ecus = [['ENGINE', 1260, 400], ['ABS', 1420, 400], ['TRACTION', 1580, 400], ['GATEWAY', 1260, 640], ['SUPERVISOR', 1500, 640]];
+  ecus.forEach(([n, ex, ey], i) => {
+    const ek = eout((t - a - 3.8 - i * 0.18) / 0.6); if (ek <= 0) return;
+    x.globalAlpha = k * ek; strokeReveal([[ex + 40, ey > 520 ? ey - 22 : ey + 22], [ex + 40, 520]], ek, '#ffffff55', 1.5);
+    x.globalAlpha = k * ek; dot(ex + 40, ey, 7, n === 'SUPERVISOR' ? '#ff2b2b' : '#f5f5f2');
+    label(n, ex + 40, ey + (ey > 520 ? 34 : -32), n === 'SUPERVISOR' ? '#ff2b2b' : '#f5f5f2', 15, 'center');
+  });
+  // links
+  const lk = eio((t - a - 2.0) / 0.9);
+  const out = [[490, 505], [640, 505]], out2 = [[940, 505], [1100, 505], [1200, 505], [1200, 520]];
+  const back = [[640, 540], [490, 540]], back2 = [[1100, 540], [940, 540]];
+  x.globalAlpha = k; [out, out2, back, back2].forEach((p) => strokeReveal(p, lk, '#ffffff40', 1.5));
+  // packets: white = state out (120 Hz), red = actuator commands back
+  if (t > a + 4.4) {
+    for (let i = 0; i < 7; i++) {
+      const f = ((t - a) * 0.55 + i / 7) % 1; const p = along([[490, 505], [1200, 505], [1200, 520], [1740, 520]], f); x.globalAlpha = k * 0.95; glowDot(p[0], p[1], 4.5, '#f5f5f2', 12);
+      const g = ((t - a) * 0.55 + i / 7 + 0.07) % 1; const q = along([[1740, 540], [1200, 540], [490, 540]], g); x.globalAlpha = k * 0.95; glowDot(q[0], q[1], 4.5, '#ff2b2b', 14);
+    }
+    x.globalAlpha = k * eout((t - a - 4.6) / 0.6);
+    dot(118, 720, 5, '#f5f5f2'); label('vehicle state out · 120 hz', 136, 721, '#8a8a86', 15); dot(118, 756, 5, '#ff2b2b'); label('abs · tc · rev-limiter commands back', 136, 757, '#ff2b2b', 15);
+  }
+  x.globalAlpha = k;
+  node(110, 420, 380, 200, gk * k, 'the car', 'APEX Formula');
+  node(640, 445, 300, 150, bk * k, 'bridge', 'WS ⇄ UDP');
+  x.restore();
+}
+function pulseTrain(px, py, w, period, t, k, col) {
+  // a period-accurate pulse train, slowed 25x so you can see it
+  const msPerPx = 60 / w; // 60 ms across the width
+  x.save(); x.globalAlpha = k; x.strokeStyle = col; x.lineWidth = 2; x.beginPath();
+  const shift = (t * 1000 / 25) % period;
+  for (let i = 0; i <= w; i += 1) {
+    const ms = i * msPerPx + shift, ph = ms % period, hi = ph < Math.min(period * 0.25, 1.8);
+    const yy = py - (hi ? 34 : 0); i ? x.lineTo(px + i, yy) : x.moveTo(px + i, yy);
+  }
+  x.stroke(); x.restore();
+}
+function drawEcus(t) {
+  const k = sceneK(t, 'ecus'); if (k <= 0) { ECU_EL.forEach((e) => { hide(e.num); hide(e.name); hide(e.desc); }); return; }
+  const a = S.ecus[0];
+  ECU_EL.forEach((e, i) => {
+    const t0 = a + 1.2 + i * 0.35;
+    textAnim(e.name, t, t0, S.ecus[1]); textAnim(e.num, t, t0 + 0.1, S.ecus[1]); textAnim(e.desc, t, t0 + 0.3, S.ecus[1]);
+    const pk = eout((t - t0 - 0.6) / 0.8) * k;
+    pulseTrain(210 + i * 390, 720, 320, ECUS[i].p, t, pk, ECUS[i].red ? '#ff2b2b' : '#f5f5f2');
+    x.globalAlpha = pk; x.fillStyle = '#ffffff22'; x.fillRect(210 + i * 390, 722, 320, 1); x.globalAlpha = 1;
+  });
+}
+function drawDet(t) {
+  const k = sceneK(t, 'det'); if (k <= 0) return; const a = S.det[0];
+  const rows = [['engine', 10], ['abs', 5], ['traction', 10], ['gateway', 50]];
+  const x0 = 420, x1 = 1640, span = 100; // ms
+  const head = cl((t - a - 1.2) / 5.5) * span;
+  x.save();
+  rows.forEach(([n, p], r) => {
+    const ry = 380 + r * 105, rk = eout((t - a - 0.8 - r * 0.15) / 0.6) * k;
+    x.globalAlpha = rk; label(n, x0 - 40, ry, '#f5f5f2', 18, 'right');
+    x.fillStyle = '#ffffff1c'; x.fillRect(x0, ry, x1 - x0, 1);
+    for (let ms = 0; ms <= span; ms += p) {
+      const px = x0 + (ms / span) * (x1 - x0), on = ms <= head;
+      x.globalAlpha = rk * (on ? 1 : 0.18);
+      x.fillStyle = n === 'abs' ? '#ff2b2b' : '#f5f5f2'; x.fillRect(px - 1.5, ry - 22, 3, 44);
+    }
+  });
+  const hx = x0 + head / span * (x1 - x0); x.globalAlpha = k * 0.6; x.fillStyle = '#f5f5f2'; x.fillRect(hx, 330, 1, 360);
+  x.globalAlpha = k; for (let ms = 0; ms <= span; ms += 10) label(String(ms), x0 + ms / span * (x1 - x0), 730, '#5a5a57', 14, 'center');
+  x.restore();
+}
+function drawHeal(t) {
+  const k = sceneK(t, 'heal'); const a = S.heal[0];
+  HEAL_LABELS.forEach((el, i) => k > 0 ? textAnim(el, t, a + 1.0 + i * 0.12, S.heal[1]) : hide(el));
+  if (k <= 0) { hide(healTag); hide(healNote); return; }
+  const x0 = 380, x1 = 1360, rows = 4, kill = a + 3.4, back = a + 5.2;
+  x.save();
+  for (let r = 0; r < rows; r++) {
+    const ry = 330 + r * 130, rk = eout((t - a - 1.0 - r * 0.12) / 0.6) * k, isAbs = r === 1;
+    x.globalAlpha = rk; x.lineWidth = 2; x.beginPath();
+    const now = t;
+    for (let i = 0; i <= x1 - x0; i += 2) {
+      const tt = now - (x1 - x0 - i) / 260; // 260 px per second scrolling
+      let yy = ry; const ph = ((tt * (r === 3 ? 0.9 : 1.6)) + r * 0.31) % 1;
+      const dead = isAbs && tt > kill && tt < back;
+      if (!dead && ph < 0.07) yy = ry - Math.sin(ph / 0.07 * Math.PI) * 32;
+      if (tt < a + 0.6) yy = ry;
+      i ? x.lineTo(x0 + i, yy) : x.moveTo(x0 + i, yy);
+    }
+    x.strokeStyle = isAbs && t > kill && t < back + 0.6 ? '#ff2b2b' : '#f5f5f2'; x.stroke();
+    const st = isAbs ? (t < kill ? '#f5f5f2' : t < back ? '#ff2b2b' : '#f5f5f2') : '#f5f5f2';
+    glowDot(x1 + 18, ry, 6, st, isAbs && t > kill && t < back ? 24 : 8);
+  }
+  x.restore();
+  // state labels
+  const st = t < kill ? 'alive' : t < back ? 'down · missed heartbeat' : 'respawned · +45 ms';
+  healTag.textContent = st; healTag.style.color = t >= kill && t < back ? '#ff2b2b' : '#f5f5f2';
+  healTag.style.opacity = eout((t - a - 1.3) / 0.6) * (1 - eio((t - (S.heal[1] - 0.7)) / 0.7));
+  healNote.textContent = t < kill ? 'supervisor · heartbeat watchdog · 10 ms poll' : t < back ? 'detected in 100 ms · process killed · respawning' : 'running again ≈150 ms after the fault';
+  healNote.style.opacity = eout((t - a - 1.6) / 0.6) * (1 - eio((t - (S.heal[1] - 0.7)) / 0.7));
+  healNote.style.color = t >= kill && t < back ? '#ff2b2b' : '#8a8a86';
+}
+function drawStats(t) {
+  const k = sceneK(t, 'stats'), a = S.stats[0];
+  ST_EL.forEach((e, i) => {
+    if (k <= 0) { hide(e.num); hide(e.lab); return; }
+    const t0 = a + 0.7 + i * 0.45; textAnim(e.num, t, t0, S.stats[1]); textAnim(e.lab, t, t0 + 0.25, S.stats[1]);
+    const s = STATS[i], v = s.v * eout((t - t0) / 1.6);
+    e.num.innerHTML = `${v.toFixed(s.dp)}${s.u ? `<small>${s.u}</small>` : ''}`;
+  });
+  if (k > 0) { x.globalAlpha = k * 0.5; x.fillStyle = '#ffffff22'; x.fillRect(700, 420, 1, 300); x.fillRect(1240, 420, 1, 300); x.globalAlpha = 1; }
+}
+function drawEnd(t) {
+  const [a, b] = S.end; if (t < a) return;
+  const k = (t - a - 0.2) / 2.4, out = eio((t - (b - 1.2)) / 1.2);
+  x.save(); x.globalAlpha = 1 - out; dotWord('APEX', 960, 430, 22, 8, k, 19); x.restore();
+}
+
+// ---------- "how it works, up close": photos of the real game + animated explainers ----------
+// sub-scenes inside S.play
+const P = { photo: [S.play[0], 61.5], tc: [61.5, 69], abs: [69, 76.5], dash: [76.5, S.play[1]] };
+const IMG = { game: '../docs/screenshots/01-game-and-cluster.png', dash: '../docs/screenshots/02-traction-control-active.png' };
+for (const k in IMG) { const im = new Image(); im.src = IMG[k]; IMG[k] = im; }
+const IMG_READY = Promise.all(Object.values(IMG).map((im) => im.decode().catch(() => {})));
+const subK = (t, s, fi = 0.7, fo = 0.6) => { const [a, b] = P[s]; return t < a - 0.01 || t > b + 0.01 ? 0 : eout((t - a) / fi) * (1 - eio((t - (b - fo)) / fo)); };
+
+function photo(im, sx, sy, sw, sh, dx, dy, dw, dh, zoom, k, fx = 0.5, fy = 0.5) {
+  if (k <= 0) return; x.save(); x.globalAlpha = k;
+  roundRect(dx, dy, dw, dh, 24); x.clip();
+  const zw = sw / zoom, zh = sh / zoom;
+  x.drawImage(im, sx + (sw - zw) * fx, sy + (sh - zh) * fy, zw, zh, dx, dy, dw, dh);
+  x.restore(); x.save(); x.globalAlpha = k; roundRect(dx, dy, dw, dh, 24); x.strokeStyle = '#ffffff26'; x.lineWidth = 1.5; x.stroke(); x.restore();
+}
+function tag(txt, k, red = false) { // honest label bottom-left
+  if (k <= 0) return; y.globalAlpha = k; y.fillStyle = red ? '#ff2b2b' : '#8a8a86'; y.beginPath(); y.arc(120, 1030, 5, 0, 6.283); y.fill();
+  y.fillStyle = '#8a8a86'; y.font = '400 16px "Cascadia Mono",Consolas,monospace'; y.letterSpacing = '5px'; y.textBaseline = 'middle'; y.fillText(txt.toUpperCase(), 138, 1031); y.letterSpacing = '0px'; y.globalAlpha = 1;
+}
+function drawPhotos(t) {
+  const k1 = subK(t, 'photo');
+  if (k1 > 0) { const u = (t - P.photo[0]) / (P.photo[1] - P.photo[0]); photo(IMG.game, 0, 0, 1360, 1080, 110, 110, 1080, 858, lerp(1.0, 1.18, eio(u)), k1, 0.48, 0.62); tag('photo · real game, real run on qnx 8.0', k1); }
+  const k2 = subK(t, 'dash');
+  if (k2 > 0) {
+    const u = (t - P.dash[0]) / (P.dash[1] - P.dash[0]), dx = 1180, dy = 80, dw = 480, dh = 926;
+    photo(IMG.dash, 1360, 0, 560, 1080, dx, dy, dw, dh, 1.0, k2);
+    // highlight regions one after another (source y-ranges in the 1080-tall cluster)
+    const s = dh / 1080, regs = [[290, 345, 'abs · tc · limiter · mode'], [640, 775, 'ecu interventions'], [780, 965, 'per-ecu jitter · deadline misses'], [975, 1080, 'fault & event log']];
+    regs.forEach(([a, b, l], i) => {
+      const t0 = P.dash[0] + 1.4 + i * 1.35, hk = eout((t - t0) / 0.5) * (1 - eio((t - t0 - 1.35) / 0.35)) * k2; if (hk <= 0) return;
+      x.save(); x.globalAlpha = hk; x.strokeStyle = '#ff2b2b'; x.lineWidth = 2.5; roundRect(dx - 8, dy + a * s - 6, dw + 16, (b - a) * s + 12, 14); x.stroke();
+      label(l, dx - 30, dy + (a + b) / 2 * s, '#ff2b2b', 16, 'right'); x.restore();
+    });
+    tag('photo · live cluster during a real run', k2);
+  }
+}
+
+// a top-down race car in line art, nose to the right
+function car(cx, cy, k, frontOff, rearOff, frontHot, rearHot) {
+  x.save(); x.globalAlpha = k; x.translate(cx, cy); x.lineWidth = 2; x.strokeStyle = '#f5f5f2'; x.fillStyle = '#0c0c0c';
+  const wheel = (wx, wy, w, h, off, hot) => {
+    x.save(); roundRect(wx - w / 2, wy - h / 2, w, h, 10); x.fillStyle = '#151515'; x.fill(); x.clip();
+    x.strokeStyle = hot ? '#ff2b2b' : '#5a5a57'; x.lineWidth = 3;
+    for (let i = -2; i < w / 14 + 2; i++) { const px = wx - w / 2 + ((i * 14 - off) % 14 + 14) % 14 + Math.floor(i) * 14 - 14; x.beginPath(); x.moveTo(px, wy - h / 2); x.lineTo(px + 6, wy + h / 2); x.stroke(); }
+    x.restore(); x.save(); roundRect(wx - w / 2, wy - h / 2, w, h, 10); x.strokeStyle = hot ? '#ff2b2b' : '#f5f5f2'; if (hot) { x.shadowColor = '#ff2b2b'; x.shadowBlur = 24; } x.stroke(); x.restore();
+  };
+  // wings
+  roundRect(215, -120, 34, 240, 8); x.fill(); x.stroke();
+  roundRect(-262, -100, 40, 200, 8); x.fill(); x.stroke();
+  // suspension arms
+  x.strokeStyle = '#ffffff55'; x.beginPath(); [[150, -100], [150, 100], [-150, -100], [-150, 100]].forEach(([a, b]) => { x.moveTo(a > 0 ? 120 : -110, 0); x.lineTo(a, b); }); x.stroke(); x.strokeStyle = '#f5f5f2';
+  // body
+  x.beginPath(); x.moveTo(-235, -38); x.lineTo(-60, -62); x.quadraticCurveTo(40, -66, 90, -30); x.lineTo(215, -14); x.lineTo(232, 0); x.lineTo(215, 14); x.lineTo(90, 30); x.quadraticCurveTo(40, 66, -60, 62); x.lineTo(-235, 38); x.closePath(); x.fill(); x.stroke();
+  x.beginPath(); x.ellipse(-10, 0, 46, 22, 0, 0, 6.283); x.fillStyle = '#000'; x.fill(); x.stroke();
+  x.fillStyle = '#ff2b2b'; x.beginPath(); x.arc(-150, 0, 6, 0, 6.283); x.fill();
+  wheel(150, -102, 84, 42, frontOff, frontHot); wheel(150, 102, 84, 42, frontOff, frontHot);
+  wheel(-150, -106, 100, 52, rearOff, rearHot); wheel(-150, 106, 100, 52, rearOff, rearHot);
+  x.restore();
+}
+function road(k, dist, skidFrom = null) {
+  x.save(); x.globalAlpha = k * 0.9; x.fillStyle = '#ffffff30'; x.fillRect(60, 360, 1000, 2); x.fillRect(60, 758, 1000, 2);
+  x.fillStyle = '#ffffff22'; const off = dist % 120; for (let px = 60 - off; px < 1060; px += 120) x.fillRect(Math.max(60, px), 558, Math.max(0, Math.min(60, 1060 - px)), 3);
+  // fade edges
+  const g = x.createLinearGradient(60, 0, 1060, 0); g.addColorStop(0, '#000'); g.addColorStop(0.12, '#0000'); g.addColorStop(0.88, '#0000'); g.addColorStop(1, '#000'); x.fillStyle = g; x.globalAlpha = 1; x.fillRect(60, 350, 1000, 420);
+  x.restore();
+}
+function bar(px, py, w, v, max, lab, val, k, red = false, ghost = null) {
+  if (k <= 0) return; x.save(); x.globalAlpha = k;
+  label(lab, px, py - 24, '#8a8a86', 18); label(val, px + w, py - 24, red ? '#ff2b2b' : '#f5f5f2', 20, 'right');
+  x.fillStyle = '#ffffff18'; x.fillRect(px, py, w, 8);
+  if (ghost !== null) { x.fillStyle = '#ffffff33'; x.fillRect(px, py, w * cl(ghost / max), 8); }
+  x.fillStyle = red ? '#ff2b2b' : '#f5f5f2'; x.fillRect(px, py, w * cl(v / max), 8); x.restore();
+}
+function chip(px, py, name, sub, k, hot, status) {
+  if (k <= 0) return; x.save(); x.globalAlpha = k;
+  roundRect(px, py, 620, 120, 22); x.fillStyle = hot ? '#1a0607' : '#0b0b0b'; x.fill(); x.strokeStyle = hot ? '#ff2b2b' : '#ffffff30'; x.lineWidth = hot ? 2.5 : 1.5;
+  if (hot) { x.shadowColor = '#ff2b2b'; x.shadowBlur = 30; } x.stroke(); x.shadowBlur = 0;
+  label('qnx sdp 8.0', px + 30, py + 34, '#8a8a86', 14); label(name, px + 30, py + 80, '#f5f5f2', 34, 'left', 600, false);
+  label(status, px + 590, py + 34, hot ? '#ff2b2b' : '#5a5a57', 16, 'right'); label(sub, px + 590, py + 82, '#8a8a86', 17, 'right');
+  glowDot(px + 590 - 8, py + 104 - 60, 0, '#000'); x.restore();
+}
+function link(k, t, hot) { // packets car <-> ECU
+  if (k <= 0) return; const up = [[700, 440], [700, 300], [1180, 300]], dn = [[1180, 330], [740, 330], [740, 440]];
+  x.save(); x.globalAlpha = k * 0.5; strokeReveal(up, 1, '#ffffff40', 1.5); strokeReveal(dn, 1, '#ffffff40', 1.5);
+  for (let i = 0; i < 4; i++) { const f = (t * 0.9 + i / 4) % 1, p = along(up, f), q = along(dn, (t * 0.9 + i / 4 + 0.12) % 1); x.globalAlpha = k; glowDot(p[0], p[1], 4, '#f5f5f2', 10); glowDot(q[0], q[1], 4, hot ? '#ff2b2b' : '#8a8a86', 12); }
+  x.restore();
+}
+// integrate a speed function to distance (deterministic)
+const integ = (f, u, dt = 1 / 120) => { let s = 0; for (let v = 0; v < u; v += dt) s += f(v) * dt; return s; };
+
+function drawTC(t) {
+  const k = subK(t, 'tc'); if (k <= 0) return; const u = t - P.tc[0];
+  const th = smooth01((u - 0.5) / 0.5);
+  const v = (q) => 70 + 14 * q;                                            // car km/h
+  const spin = (q) => 1 + 0.62 * smooth01((q - 1.3) / 1.0) * (1 - smooth01((q - 2.6) / 1.1));
+  const active = smooth01((u - 2.25) / 0.15) * (1 - smooth01((u - 3.7) / 0.3));
+  const applied = th * (1 - 0.48 * active);
+  const dist = integ(v, u) * 6, rear = integ((q) => v(q) * spin(q), u) * 6;
+  road(k, dist); car(560, 560, k, dist, rear, false, spin(u) > 1.18);
+  // tyre smoke while spinning
+  if (spin(u) > 1.12) for (let i = 0; i < 14; i++) { const ph = (u * 1.6 + i / 14) % 1, sx = 360 - ph * 300, sy = 560 + (i % 2 ? 1 : -1) * (106 + ph * 30); x.globalAlpha = k * (1 - ph) * 0.18 * cl((spin(u) - 1.12) * 6); dot(sx, sy, 18 + ph * 40, '#d8d8d4'); }
+  x.globalAlpha = 1;
+  link(k, t, active > 0.5);
+  chip(1180, 230, 'Traction ECU', 'every 10 ms', k, active > 0.5, active > 0.5 ? 'spin detected · cutting' : spin(u) > 1.12 ? 'checking' : 'ok');
+  const bx = 1180, w = 620;
+  bar(bx, 460, w, v(u), 300, 'car speed', `${v(u).toFixed(0)} km/h`, k);
+  bar(bx, 560, w, v(u) * spin(u), 300, 'rear wheels', `${(v(u) * spin(u)).toFixed(0)} km/h`, k, spin(u) > 1.18);
+  bar(bx, 660, w, th * 100, 100, 'driver throttle', `${(th * 100).toFixed(0)} %`, k);
+  bar(bx, 760, w, applied * 100, 100, 'throttle the car gets', `${(applied * 100).toFixed(0)} %`, k, active > 0.5, th * 100);
+  tag('illustration of the real control logic', k, true);
+}
+function drawABS(t) {
+  const k = subK(t, 'abs'); if (k <= 0) return; const u = t - P.abs[0];
+  const pedal = smooth01((u - 0.7) / 0.2);
+  const v = (q) => 230 * (1 - cl((q - 0.8) / 5.4)) ** 1.2;
+  const lock = (q) => smooth01((q - 0.95) / 0.3) * (1 - smooth01((q - 1.5) / 0.15));
+  const absOn = (q) => q > 1.5 && v(q) > 6;
+  const pulse = (q) => (Math.floor((q - 1.5) / 0.16) % 2 === 0);
+  const ratio = (q) => 1 - 0.97 * lock(q) - (absOn(q) ? (pulse(q) ? 0.14 : 0.04) : 0);
+  const applied = absOn(u) ? (pulse(u) ? 0.35 : 1) * pedal : pedal;
+  const dist = integ(v, u) * 6, front = integ((q) => v(q) * ratio(q), u) * 6, locked = lock(u) > 0.5;
+  road(k, dist);
+  // skid marks laid while the fronts are locked
+  if (u > 1.0) { const s0 = integ(v, 1.0) * 6, s1 = integ(v, Math.min(u, 1.55)) * 6, len = Math.min(500, s1 - s0); const end = 710 - (dist - s1); x.globalAlpha = k * 0.6; x.fillStyle = '#ff2b2b55'; [-102, 102].forEach((dy) => x.fillRect(end - len, 560 + dy - 8, len, 16)); x.globalAlpha = 1; }
+  car(560, 560, k, front, dist, locked, false);
+  link(k, t, absOn(u));
+  chip(1180, 230, 'ABS ECU', 'every 5 ms', k, absOn(u) || locked, absOn(u) ? 'lock detected · pulsing' : locked ? 'lock!' : 'ok');
+  const bx = 1180, w = 620;
+  bar(bx, 460, w, v(u), 300, 'car speed', `${v(u).toFixed(0)} km/h`, k);
+  bar(bx, 560, w, v(u) * ratio(u), 300, 'front wheels', `${(v(u) * ratio(u)).toFixed(0)} km/h`, k, ratio(u) < 0.5);
+  bar(bx, 660, w, pedal * 100, 100, 'driver brake', `${(pedal * 100).toFixed(0)} %`, k);
+  bar(bx, 760, w, applied * 100, 100, 'brake pressure applied', `${(applied * 100).toFixed(0)} %`, k, absOn(u), pedal * 100);
+  tag('illustration of the real control logic', k, true);
+}
+function smooth01(q) { q = cl(q); return q * q * (3 - 2 * q); }
+
+// ---------- render ----------
+async function render(t) {
+  x.clearRect(0, 0, W, H); y.clearRect(0, 0, W, H);
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  const gridA = 0.05 * (1 - eio((t - (S.play[0] - 0.6)) / 0.6) * (1 - eio((t - S.heal[0]) / 0.8)));
+  dotGrid(gridA * eout(t / 2) * (1 - eio((t - (DUR - 1.5)) / 1.5)));
+  for (const e of EL) { if (t < e.a - 0.05 || t > e.b + 0.05) { hide(e.el); continue; } textAnim(e.el, t, e.a, e.b); }
+  drawOpen(t); drawDeadline(t); drawTitle(t); drawArch(t); drawEcus(t); drawDet(t); drawHeal(t); drawStats(t); drawEnd(t);
+  await IMG_READY; drawPhotos(t); drawTC(t); drawABS(t);
+  return true;
+}
+
+// ---------- sound cues (consumed by tools/film_audio.mjs) ----------
+const CUES = [];
+Object.entries(S).forEach(([n, [a]]) => CUES.push({ t: a, k: 'whoosh', n }));
+EL.forEach((e) => { if (!/^(d2|e2|s2|k0|n2|n3|t3|x2|a2|h3|p2|c2|b2|q2)$/.test(e.id)) CUES.push({ t: e.a, k: 'tick' }); });
+CUES.push({ t: S.title[0] + 0.4, k: 'rise', d: 2.0 }, { t: S.title[0] + 2.45, k: 'boom' });
+ECUS.forEach((_, i) => CUES.push({ t: S.ecus[0] + 1.2 + i * 0.35, k: 'blip', f: [880, 1320, 880, 660][i] }));
+STATS.forEach((_, i) => CUES.push({ t: S.stats[0] + 0.7 + i * 0.45, k: 'blip', f: [660, 880, 1320][i] }));
+['tc','abs','dash'].forEach((n) => CUES.push({ t: P[n][0], k: 'whoosh', n }));
+CUES.push({ t: P.tc[0] + 2.25, k: 'alarm' }, { t: P.abs[0] + 1.0, k: 'alarm' });
+for (let q = P.abs[0] + 1.5; q < P.abs[0] + 5.6; q += 0.32) CUES.push({ t: q, k: 'tick', g: 0.45 });
+CUES.push({ t: S.heal[0] + 3.4, k: 'flat', d: 1.8 }, { t: S.heal[0] + 5.2, k: 'blip', f: 1320 });
+CUES.push({ t: S.end[0] + 2.6, k: 'boom' });
+window.FILM = { S, DUR, CUES, P, MUSIC: { bpm: 100, beatFrom: S.title[0] + 2.45, breakFrom: S.heal[0], breakTo: S.stats[0], beatTo: S.end[0] + 2.6 } };
+window.render = render;
+if (!navigator.webdriver && !location.search.includes('still')) { const t0 = performance.now(); const loop = async () => { await render(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); }; loop(); }
+</script></body></html>

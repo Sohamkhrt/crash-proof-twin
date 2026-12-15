@@ -1,5 +1,11 @@
-qnx/build/
-__pycache__/
-*.pyc
+node_modules/
+dist/
+build/
+*.csv
 .venv/
-*.log
+__pycache__/
+
+# videos and render output (videos are linked from YouTube, not committed)
+*.mp4
+build_film/
+dashboard/.film-cache/

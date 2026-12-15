@@ -1,125 +1,158 @@
-# Crash-proof vehicle twin (QNX SDP 8.0)
+# APEX — a race car's ECUs, running live on QNX 8.0
 
-A car simulator on a Linux host whose **ECUs run as separate QNX processes** in a QNX 8.0
-x86_64 QEMU VM. Kill the brake ECU mid-drive: the supervisor detects it, commands a safe
-state (limp mode, hazard lights), respawns the ECU and returns to normal - while the
-other ECUs keep running. It shows why the microkernel and real-time scheduling matter.
+![APEX](docs/screenshots/cover.png)
 
-![UI](docs/ui.png)
+**A playable Formula 1 game is the car. Four ECUs on QNX are its brain.**
+Every physics step (120 Hz) the game streams its live state into a QNX SDP 8.0 VM. Separate POSIX processes act as the
+car's ECUs, talk over a CAN-style bus, run fixed-period real-time loops, and send ABS, traction-control and rev-limiter
+commands **back into the game**. Kill or stall any ECU from the dashboard and watch the QNX supervisor detect it,
+respawn it and keep the car in a safe state while it does.
 
-Built for the QNX Global Hackathon (Automotive & Mobility). License: Apache-2.0.
+**▶ Launch film (1:52):** `https://youtu.be/<id>` ·
+Category: **Automotive & Mobility** · QNX Global Hackathon 2026
 
-## Architecture
+---
 
-```mermaid
-flowchart LR
-  subgraph Host["Linux host (WSL2) - host/twin.py (pygame)"]
-    UI[Car sim + status panel]
-  end
-  subgraph QNX["QNX SDP 8.0 x86_64 VM"]
-    S[sensor_ecu<br/>prio 58 FIFO]
-    B[brake_ecu<br/>prio 60 FIFO, 10 ms deadline]
-    St[steering_ecu<br/>prio 50]
-    P[powertrain_ecu<br/>prio 40]
-    SUP[supervisor<br/>prio 62 + /dev/vehicle resmgr]
-  end
-  UI -- "UDP 5005, 100 Hz sensors" --> S
-  S -- "MsgSend (name_open)" --> B
-  S -- MsgSend --> St
-  S -- MsgSend --> P
-  B & St & P & S -- "heartbeat MsgSendPulse" --> SUP
-  SUP -- "mode pulses (NORMAL/LIMP/RECOVERING)" --> B & St & P & S
-  SUP -. "posix_spawn / waitpid respawn" .-> B
-  S -- "UDP 5006 actuators" --> UI
-  SUP -- "UDP 5006 status" --> UI
+## Why
+
+A modern car runs on about a hundred computers, and each one answers to a deadline. ABS that reacts 50 ms late is not
+ABS. APEX makes that visible: a real game produces real driving data, QNX runs the control loops on absolute deadlines,
+and the dashboard shows every loop's timing and what happens when one of them dies.
+
+## What it does
+
+| | |
+|---|---|
+| **Closed loop** | Game → bridge → QNX ECUs → bridge → game. The ECUs' commands physically change the car: ABS pulses the brakes, TC cuts throttle on wheelspin, the limiter bounces the engine. ≈ **0.6 ms** round trip (bridge-measured). |
+| **Four ECUs + supervisor** | Engine 10 ms · ABS 5 ms · Traction 10 ms · Gateway 50 ms, each its own `SCHED_FIFO` process, plus a watchdog supervisor. |
+| **Measured determinism** | Every loop reports period, average/max jitter, wake latency, execution time and deadline misses, live on the dashboard and to `/tmp/ecu_timing.csv`. |
+| **Fault injection** | Kill / stall buttons per ECU. The supervisor detects the missing heartbeat (100 ms), kills and respawns the ECU (~45 ms), and the vehicle goes NORMAL → DEGRADED / SAFE → RECOVERING → NORMAL. Fault → running again ≈ **150 ms**. |
+| **Fail-safe defaults** | If an ECU's commands go stale: engine lost → limp throttle (35 %), traction lost → 80 % power cap, ABS lost → plain brakes. |
+
+| Game + live cluster | Traction control firing |
+|---|---|
+| ![game and cluster](docs/screenshots/01-game-and-cluster.png) | ![TC active](docs/screenshots/02-traction-control-active.png) |
+
+| ECU timing (QNX, `SCHED_FIFO`) | Fault log after killing the ABS ECU |
+|---|---|
+| ![timing table](docs/screenshots/05-ecu-timing-table.png) | ![fault log](docs/screenshots/06-fault-log.png) |
+
+Built with the QNX SDP 8.0 toolchain; the binaries are QNX executables (`ldqnx-64.so.2`):
+
+![qcc build](docs/screenshots/08-qnx-qcc-build.png)
+
+## How it works
+
+![architecture](docs/screenshots/film-architecture.png)
+
+```
+ Browser                                   Host (Windows/WSL)                    QNX 8.0 VM (QEMU, x86_64)
+┌──────────────┐  ws :8765 state   ┌────────────────────────┐  udp :5005   ┌────────────────────────────────────────┐
+│ Apex Formula │ ───────────────▶ │  bridge/server.mjs      │ ───────────▶ │ vif ──▶ ┌────────── canbus hub ─────────┐│
+│  (three.js)  │ ◀─────────────── │  ws <-> udp, RTT probe  │ ◀─────────── │ (SCHED_FIFO 62)  │ id │ ts │ 8 data bytes │ │
+└──────────────┘  actuators        │  serves dashboard :8080 │  udp :5007   │        engine_ecu  10 ms  prio 58      ││
+┌──────────────┐  ws telemetry     │                         │  udp :5006   │        abs_ecu      5 ms  prio 60      ││
+│  Dashboard   │ ◀─────────────── │                         │ ◀─────────── │        tc_ecu      10 ms  prio 56      ││
+│ gauges/graphs│ ── fault cmd ──▶ │                         │ ───────────▶ │        gateway_ecu 50 ms  prio 40 ─────┘│
+└──────────────┘                   └────────────────────────┘              │ supervisor (watchdog, prio 61)          │
+                                                                           └────────────────────────────────────────┘
 ```
 
-Message flow: `sensor_ecu` sends one request per sample to brake, steering and
-powertrain (QNX synchronous message passing, each ECU is a `name_attach()`ed channel).
-If an ECU does not answer, the sensor ECU uses a conservative fallback (e.g. full brake).
-Each ECU also sends a heartbeat pulse to the supervisor from its own receive loop, so a
-*hung* ECU stops beating, not only a dead one.
+| Part | Real-car analogue | Period |
+|---|---|---|
+| `vif` | sensor cluster + actuator drivers (wheel-speed, pedal sensors, brake/throttle actuators) | event-driven |
+| `canbus` | CAN bus (broadcast, 11-bit-style IDs, lower ID = higher priority, µs timestamp) | – |
+| `engine_ecu` | Engine control unit: rev limiter with hysteresis, throttle cut/restore | 10 ms |
+| `abs_ecu` | Brake / ABS module: detects wheel lock from wheel vs vehicle speed, pulses brake pressure | 5 ms |
+| `tc_ecu` | Traction control: cuts power on driven-wheel spin | 10 ms |
+| `gateway_ecu` | Gateway / telematics: collects all bus signals, ships telemetry to the cluster | 50 ms |
+| `supervisor` | Safety supervisor / watchdog: heartbeats, restart, degraded modes | 10 ms poll |
 
-## QNX features used
+CAN IDs are in [`ecu/include/ecu.h`](ecu/include/ecu.h) (`0x100` vehicle state, `0x200/0x210/0x220` ECU commands,
+`0x700+` heartbeats, `0x7A0/0x7B0` timing, `0x7E0` fault injection, …).
 
-| Feature | Where |
-|---|---|
-| Native message passing (`MsgSend`/`MsgReceive`/`MsgReply`) | [sensor_ecu.c:69](qnx/src/sensor_ecu.c#L69), [common.c:160](qnx/src/common.c#L160), [common.c:191](qnx/src/common.c#L191) |
-| Named channels (`name_attach` / `name_open`) | [common.c:101](qnx/src/common.c#L101), [sensor_ecu.c:60](qnx/src/sensor_ecu.c#L60) |
-| Real-time priorities (`SCHED_FIFO`) | [common.c:74](qnx/src/common.c#L74), priorities in [vehicle.h](qnx/include/vehicle.h) |
-| Pulses + kernel timers (heartbeats) | [common.c:112](qnx/src/common.c#L112), [supervisor.c:291](qnx/src/supervisor.c#L291) |
-| Microkernel fault isolation: crash -> detect -> respawn (`posix_spawn`, `waitpid`) | [supervisor.c:56](qnx/src/supervisor.c#L56), [supervisor.c:75](qnx/src/supervisor.c#L75) |
-| Recovery time in microseconds (`ClockCycles`) | [supervisor.c:80](qnx/src/supervisor.c#L80) |
-| Send timeouts (`TimerTimeout`) so a dead ECU never blocks the sensor | [sensor_ecu.c:67](qnx/src/sensor_ecu.c#L67) |
-| Resource manager `/dev/vehicle/{status,mode}` (`resmgr_attach`, `iofunc`) | [vehicle_rm.c:143](qnx/src/vehicle_rm.c#L143), [vehicle_rm.c:150](qnx/src/vehicle_rm.c#L150) |
-| Boot customization: twin baked into the image, autostarts with the OS (mkqnximage snippets) | [image_autostart.sh](scripts/image_autostart.sh) |
-| Stress tool (`SCHED_RR` CPU hogs, one per core) | [hog.c:26](qnx/src/hog.c#L26) |
+### Real-time and QNX ideas used
 
-Priority inheritance note: a QNX server thread runs at the priority of the client it is
-serving, so `brake_ecu` handles each request at the sensor ECU's priority (58) or its own
-(60), whichever is higher.
-
-## Requirements
-
-- QNX SDP 8.0 (QNX Software Center, free non-commercial license) at `~/qnx800`
-- Linux or WSL2 Ubuntu host; `qemu-system-x86_64`; Python 3 (pygame-ce is installed into a venv by `scripts/setup_host.sh`)
-- Toolchain: `qcc -Vgcc_ntox86_64` (GCC 12.2 from the SDP)
+- **Fixed-period loops on absolute deadlines**: `clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME)`, so no drift.
+- **Priority scheduling**: every ECU runs `SCHED_FIFO` (ABS 60 > engine 58 > TC 56 > gateway 40); the bus hub and
+  supervisor sit above the ECUs so communication and supervision are never starved by control work.
+- **Process isolation**: each ECU is its own process; a crash cannot corrupt another ECU. The fault demo relies on this.
+- **Watchdog and safe state**: heartbeat timeouts of 100 ms (control ECUs) and 200 ms (50 ms gateway); the supervisor
+  re-arms its clocks after its own scheduling stall so a whole-VM pause is not blamed on an ECU.
+- Pure POSIX C (`<sched.h>`, `<time.h>`, `<spawn.h>`, sockets), built with `qcc -Vgcc_ntox86_64 ... -lsocket`.
 
 ## Build and run
 
+- **QNX version:** QNX SDP 8.0
+- **Target:** QEMU x86_64 virtual machine (KVM) booted from a QNX 8.0 image (`scripts/vm_start.sh`)
+- **Toolchain:** `qcc -Vgcc_ntox86_64` (see [`ecu/Makefile`](ecu/Makefile)); bridge/dashboard on Node.js 20+; game in TypeScript + Vite
+- **Host:** Windows with WSL, or Linux, with QNX SDP 8.0 installed at `~/qnx800`
+
+One command:
+
+```powershell
+.\start.ps1        # Windows: builds the game, builds the ECUs with qcc, boots/deploys to the QNX VM, starts the bridge, opens the browser
+```
 ```bash
-source ~/qnx800/qnxsdp-env.sh
-# one-time: build a QNX image with your ssh key (see mkqnximage docs), in ~/qnximage:
-mkdir -p ~/qnximage && cd ~/qnximage
-mkqnximage --type=qemu --arch=x86_64 --noprompt --ssh-ident=$HOME/.ssh/id_ed25519.pub --build
-cd -
-
-scripts/setup_host.sh     # python venv + pygame-ce, no sudo
-scripts/vm_start.sh       # boots the VM (KVM if /dev/kvm is usable), forwards ssh 2222, udp 5005
-scripts/build.sh          # qcc -> qnx/build/*
-scripts/run_demo.sh       # deploy + start supervisor + pygame UI
+./start.sh         # Linux / WSL, then open http://localhost:8080
 ```
 
-`scripts/image_autostart.sh` bakes the binaries into the image so the twin starts at boot
-(`/system/opt/vehicle`); then `run_demo.sh` only needs the UI.
+Click **START**, pick *Quick Race*, drive with **W/S or ↑/↓** (throttle/brake) and **A/D or ←/→**.
+Use the **kill** / **stall** buttons in the ECU timing table to inject faults.
 
-Controls: arrows drive, **K** kill `brake_ecu` (chaos), **L** force limp via
-`/dev/vehicle/mode`, **H** CPU hog at a low priority, **J** hog above brake priority, **R** reset.
+Manual steps: `source ~/qnx800/qnxsdp-env.sh && make -C ecu` → `scripts/apex_stack.sh` (copies `ecu/build/*` to
+`/data/apex` on the VM and starts `canbus`, `vif`, `supervisor`) → `cd bridge && npm install && node server.mjs`.
+Headless checks: `tests/sim_drive.py` (scripted drive, prints RTT and per-ECU jitter), `tests/fault_test.py`,
+`tests/drive_game_cdp.mjs` (drives the real game). Logs on target: `scripts/apex_logs.sh`.
 
-In the VM:
+## Measured (QEMU on a laptop)
+
+| | Result |
+|---|---|
+| Closed loop game → QNX → game | ≈ 0.6 ms average (bridge-measured, localhost) |
+| Average jitter, idle run | 35–60 µs per ECU, max a few hundred µs, 0 deadline misses |
+| Average jitter, game rendering on the same laptop | 140–240 µs; tails of 7–15 ms when the host stalls the VM |
+| Fault → ECU running again | ≈ 150 ms (100 ms detection + ~45 ms respawn) |
+
+More numbers and the tuning history are in [`docs/WHAT_I_DID.md`](docs/WHAT_I_DID.md).
+
+## Repository layout
 
 ```
-cat /dev/vehicle/status      # mode, per-ECU latency (last/avg/max us), misses, restarts
-echo limp   > /dev/vehicle/mode
-echo normal > /dev/vehicle/mode
+ecu/         QNX ECUs, bus hub, vehicle interface, supervisor (C, qcc)
+bridge/      WebSocket ⇄ UDP bridge, RTT probe, serves the dashboard (Node.js)
+dashboard/   live cluster (index.html) and the launch film source (film.html)
+game/        APEX FORMULA (MIT, BridgeMind) + our telemetry link
+scripts/     build, deploy, VM and stack helpers
+tests/       scripted drive, fault test, game driver
+tools/       film renderer and procedural soundtrack
+host/, qnx/  the earlier lane-runner prototype
 ```
 
-Tests (scripted, run against the live VM): `scripts/test_m1.sh` (kill and recover),
-`scripts/test_m2.sh` (resource manager), `scripts/test_stress.sh` (A/B stress).
+## The launch film
 
-## Results (single run, QEMU with KVM, this machine)
+The launch film is generated entirely from code: [`dashboard/film.html`](dashboard/film.html) draws every
+frame deterministically, [`tools/render_film.mjs`](tools/render_film.mjs) renders it through headless Edge, and
+[`tools/film_audio.mjs`](tools/film_audio.mjs) synthesizes the score and sound design from the film's own cue table
+(no samples, no third-party music). The "up close" section uses photos from a real run of the game with the
+real QNX ECUs, and animates the traction-control and ABS logic the ECUs implement (labelled as illustration on screen).
 
-Latencies are measured inside the VM and depend heavily on the host and on whether KVM is
-available (without KVM everything is far slower), so treat them as relative, not absolute.
+```bash
+node tools/render_film.mjs cues build_film/cues.json
+node tools/render_film.mjs video build_film/film_video.mp4
+node tools/film_audio.mjs build_film/cues.json build_film/score.wav
+# then mux: ffmpeg -i film_video.mp4 -i score.wav -c:v copy -c:a aac -b:a 192k -af loudnorm=I=-14:TP=-1.5 out.mp4
+```
 
-- Kill `brake_ecu`: safe state commanded 58-259 us after detection; ECU respawned and back
-  to NORMAL in about 11-15 ms.
-- Hog at priority 10 (normal app) on both cores: brake_ecu max latency stayed around
-  1.2 ms against its 10 ms deadline, 0 misses.
-- Hog at priority 61 (above brake_ecu): brake and sensor starve, one deadline miss is
-  logged, the supervisor (62) notices the missing heartbeats and recovers the ECUs.
+## Known limits
 
-## Demo video shot list (under 3 minutes)
+- ECUs run in a QEMU VM, not on automotive hardware; the "CAN bus" is a UDP hub carrying CAN-style frames.
+- Wheel physics come from the game's tyre model; ABS lock-up only triggers under hard braking at speed.
+- Under heavy host load the VM can stall, which the watchdog may report as a (self-recovering) fault.
 
-1. (0:00) Title, one sentence pitch. Show the architecture diagram.
-2. (0:15) Boot: QNX comes up in the terminal and the twin starts by itself.
-3. (0:30) UI: drive, obstacle appears, brake_ecu green, latency graph near zero.
-4. (1:00) `cat /dev/vehicle/status` in an ssh terminal beside the UI.
-5. (1:15) Press **K**: brake goes red, mode LIMP + hazard, then RECOVERING -> NORMAL; point at "last recovery" in microseconds.
-6. (1:45) Press **H** (hog): deadlines still met. Press **J**: misses, supervisor reacts.
-7. (2:20) `echo limp > /dev/vehicle/mode`, then show the source table in the README.
-8. (2:45) Close: microkernel isolation + real-time priorities + resource manager.
+## License and credits
 
-## Not done
-
-- `secpol` rules restricting writers of `/dev/vehicle` (the resource manager is open to any process).
+The vehicle is **[APEX FORMULA](https://github.com/bridge-mind/apex-formula)** by **BridgeMind** (MIT), vendored in
+[`game/`](game/) with its original [`LICENSE`](game/LICENSE). Our changes there: `game/src/telemetry/EcuLink.ts`
+(state out / actuators in) and a few lines in `game/src/main.ts`. Everything else is original work under Apache-2.0
+(see [`LICENSE`](LICENSE)), including the film and its procedurally generated soundtrack.

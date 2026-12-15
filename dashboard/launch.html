@@ -1,0 +1,192 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -- APEX launch film. Deterministic: render(t) draws the frame for time t (seconds). -->
+<html><head><meta charset="utf-8"><title>APEX launch film</title>
+<style>
+:root{--cyan:#19e3ff;--mag:#ff3df2;--lime:#7dff6b;--amb:#ffb020;--red:#ff3b4e;--dim:#6f84a6;--ink:#f3f8ff}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;color:var(--ink);font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+.sc{position:absolute;inset:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(1100px 700px at 50% 45%,#0b1626 0,#000 70%)}
+.big{font-size:150px;font-weight:700;letter-spacing:-.02em;line-height:1.04;text-align:center}
+.mid{font-size:84px;font-weight:700;letter-spacing:-.015em;text-align:center;line-height:1.08}
+.cap{font-size:40px;font-weight:500;color:#a9bddb;text-align:center;line-height:1.35}
+.kick{font-size:22px;letter-spacing:.5em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.g{background:linear-gradient(95deg,var(--cyan),#8a7bff 50%,var(--mag));-webkit-background-clip:text;color:transparent}
+.abs{position:absolute}
+svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.lbl{font:600 26px "Segoe UI Variable Display","Segoe UI",sans-serif;fill:#9db4d6}
+.tag{font:700 22px "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:.2em}
+.box{position:absolute;border:1.5px solid #2a4a72;border-radius:22px;background:linear-gradient(180deg,#0d1a2e,#08111f);padding:18px 26px;text-align:center;font-size:26px;color:#cfe0fa}
+.box b{display:block;font-size:30px;margin-bottom:6px;letter-spacing:.04em}
+#bar{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--cyan),var(--mag));width:0}
+</style></head><body>
+
+<!-- 1 · cold open -->
+<div class="sc" id="s1"><div class="abs big" id="s1a" style="top:330px;width:100%">Every modern car runs on</div><div class="abs big g" id="s1b" style="top:480px;width:100%;font-size:210px">100 computers.</div><div class="abs cap" id="s1c" style="top:760px;width:100%;font-size:52px">Each one answers to a deadline.</div></div>
+
+<!-- 2 · ABS illustration -->
+<div class="sc" id="s2"><div class="abs mid" id="s2h" style="top:70px;width:100%">Brake. <span class="g">Now.</span></div>
+ <svg id="s2svg"></svg><div class="abs cap" id="s2c" style="bottom:90px;width:100%;font-size:44px">A locked wheel can't steer. ABS fixes that — <b style="color:#fff">200 times a second.</b></div>
+ <div class="abs kick" style="bottom:34px;width:100%;text-align:center;font-size:16px">Illustration</div></div>
+
+<!-- 3 · reveal -->
+<div class="sc" id="s3"><div class="abs kick" id="s3a" style="top:300px;width:100%;text-align:center">QNX Global Hackathon · Automotive</div><div class="abs big g" id="s3b" style="top:360px;width:100%;font-size:330px;letter-spacing:.2em;padding-left:.2em">APEX</div><div class="abs cap" id="s3c" style="top:720px;width:100%;font-size:54px;color:#d6e4fa">A car's ECUs, running on <b class="g">QNX 8.0</b></div></div>
+
+<!-- 4 · how it works -->
+<div class="sc" id="s4"><div class="abs mid" id="s4h" style="top:60px;width:100%;font-size:64px"></div>
+ <svg id="s4svg"></svg>
+ <div class="box" id="b_game" style="left:90px;top:330px;width:380px"><b style="color:var(--cyan)">APEX FORMULA</b>a real racing game<br><span style="font-size:20px;color:#6f84a6">speed · pedals · steering · gear · RPM · 4 wheels</span></div>
+ <div class="box" id="b_dash" style="left:90px;top:690px;width:380px"><b style="color:var(--mag)">LIVE CLUSTER</b>gauges · jitter · faults</div>
+ <div class="box" id="b_bridge" style="left:600px;top:420px;width:240px"><b style="color:#fff">BRIDGE</b>WebSocket ⇄ UDP</div>
+ <div class="box" id="b_vm" style="left:970px;top:230px;width:860px;height:640px;border:2px dashed #7dff6b66;background:#050c07aa"><div class="tag" style="color:var(--lime)">QNX SDP 8.0 · QEMU VM</div></div>
+ <div class="box" id="b_bus" style="left:1010px;top:350px;width:780px;padding:12px;border-color:#7dff6b55"><b style="color:var(--lime);font-size:26px">CAN-STYLE BUS</b><span id="canf" style="font:600 22px Consolas,monospace;color:#cfe0fa"></span></div>
+ <div class="box" id="e0" style="left:1010px;top:520px;width:180px;padding:12px;border-color:#ff3df255"><b style="color:var(--mag);font-size:22px">ENGINE</b><span style="font-size:20px">10 ms</span></div>
+ <div class="box" id="e1" style="left:1210px;top:520px;width:180px;padding:12px;border-color:#ff3b4e55"><b style="color:var(--red);font-size:22px">ABS</b><span style="font-size:20px">5 ms</span></div>
+ <div class="box" id="e2" style="left:1410px;top:520px;width:180px;padding:12px;border-color:#ffb02055"><b style="color:var(--amb);font-size:22px">TRACTION</b><span style="font-size:20px">10 ms</span></div>
+ <div class="box" id="e3" style="left:1610px;top:520px;width:180px;padding:12px;border-color:#19e3ff55"><b style="color:var(--cyan);font-size:22px">GATEWAY</b><span style="font-size:20px">50 ms</span></div>
+ <div class="box" id="e4" style="left:1010px;top:690px;width:780px;padding:12px;border-color:#7dff6b55"><b style="color:var(--lime);font-size:24px">SUPERVISOR · WATCHDOG</b><span style="font-size:20px">every ECU is its own process · own SCHED_FIFO priority</span></div></div>
+
+<!-- 5 · four ECUs -->
+<div class="sc" id="s5"><div class="abs mid" id="s5h" style="top:70px;width:100%;font-size:70px">Four ECUs. <span class="g">Four jobs.</span></div><svg id="s5svg"></svg></div>
+
+<!-- 6 · real-time -->
+<div class="sc" id="s6"><div class="abs mid" id="s6h" style="top:70px;width:100%;font-size:70px">Fixed-period loops. <span class="g">On absolute deadlines.</span></div><svg id="s6svg"></svg>
+ <div class="abs cap" id="s6c" style="bottom:100px;width:100%;font-size:40px">Period, jitter and deadline misses — measured for every loop, live.</div></div>
+
+<!-- 7 · watchdog -->
+<div class="sc" id="s7"><div class="abs mid" id="s7h" style="top:70px;width:100%;font-size:70px">Break one. <span class="g">Watch it heal.</span></div><svg id="s7svg"></svg>
+ <div class="abs cap" id="s7c" style="bottom:90px;width:100%;font-size:40px"></div></div>
+
+<!-- 8 · gameplay slot is spliced in by the compositor; this card is only a short title before it -->
+<div class="sc" id="s8"><div class="abs big" id="s8a" style="top:400px;width:100%;font-size:130px">See it <span class="g">live.</span></div><div class="abs kick" id="s8b" style="top:610px;width:100%;text-align:center">Real game · real QNX ECUs · pedals automated for this recording</div></div>
+
+<!-- 9 · numbers -->
+<div class="sc" id="s9"><div class="abs kick" id="s9k" style="top:230px;width:100%;text-align:center">Real-time you can prove</div>
+ <div class="abs" id="s9n" style="top:330px;width:100%;display:flex;justify-content:center;gap:120px">
+  <div style="text-align:center"><div style="font-size:200px;font-weight:800;color:var(--cyan);line-height:1"><span data-to="0.6" data-dec="1">0</span><span style="font-size:60px;color:var(--dim)"> ms</span></div><div class="cap" style="font-size:30px">game → QNX → game<br>closed loop</div></div>
+  <div style="text-align:center"><div style="font-size:200px;font-weight:800;color:var(--lime);line-height:1"><span data-to="0" data-dec="0">0</span></div><div class="cap" style="font-size:30px">deadline misses<br>in a clean run</div></div>
+  <div style="text-align:center"><div style="font-size:200px;font-weight:800;color:var(--mag);line-height:1"><span data-to="150" data-dec="0">0</span><span style="font-size:60px;color:var(--dim)"> ms</span></div><div class="cap" style="font-size:30px">fault → ECU<br>running again</div></div></div>
+ <div class="abs kick" id="s9f" style="bottom:120px;width:100%;text-align:center;font-size:18px;letter-spacing:.2em">QEMU x86_64 · QNX SDP 8.0 · measured on a laptop under load</div></div>
+
+<!-- 10 · close -->
+<div class="sc" id="s10"><div class="abs kick" id="s10a" style="top:300px;width:100%;text-align:center">Process isolation · watchdog · fail-safe defaults</div><div class="abs big g" id="s10b" style="top:360px;width:100%;font-size:260px;letter-spacing:.2em;padding-left:.2em">APEX</div><div class="abs cap" id="s10c" style="top:700px;width:100%;font-size:50px;color:#d6e4fa">Built on <b class="g">QNX</b> — the OS inside millions of production cars.</div><div class="abs cap" id="s10d" style="top:820px;width:100%;font-size:24px;color:#6f84a6">Game: APEX FORMULA by BridgeMind (MIT) · ECUs, bus, bridge and dashboard: original, Apache-2.0</div></div>
+<div id="bar"></div>
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const fade=(el,t,a,b,fi=.6,fo=.6)=>{el.style.opacity=Math.min(eo(seg(t,a,a+fi)),1-eo(seg(t,b-fo,b)))};
+const rise=(el,t,a,d=.9,dy=36)=>{const p=eo(seg(t,a,a+d));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}px)`;el.style.filter=`blur(${(1-p)*8}px)`};
+function svgEl(p,tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);p.appendChild(e);return e}
+// ---------- scene 2: ABS comparison ----------
+const s2=$('s2svg'),S2={};
+(function(){
+ const lanes=[{y:300,name:'WITHOUT ABS',col:'#ff3b4e',D:560,T:2.6},{y:620,name:'WITH ABS ECU',col:'#7dff6b',D:430,T:2.0}];
+ lanes.forEach((l,i)=>{
+  svgEl(s2,'rect',{x:140,y:l.y-70,width:1640,height:150,rx:16,fill:'#0a121e',stroke:'#1c2c44'});
+  svgEl(s2,'line',{x1:140,x2:1780,y1:l.y+5,y2:l.y+5,stroke:'#22344f','stroke-dasharray':'26 22','stroke-width':3});
+  svgEl(s2,'text',{x:160,y:l.y-86,class:'tag',fill:l.col}).textContent=l.name;
+  l.skid=svgEl(s2,'rect',{x:340,y:l.y-20,height:52,width:0,fill:i?'#2a5a2a':'#3a0d12',opacity:.9});
+  l.car=svgEl(s2,'g',{});
+  svgEl(l.car,'rect',{x:-110,y:-24,width:220,height:48,rx:14,fill:'#dbe8fb'});svgEl(l.car,'rect',{x:10,y:-18,width:60,height:36,rx:8,fill:'#0b1626'});
+  l.w=[-70,70].map(x=>svgEl(l.car,'rect',{x:x-26,y:-40,width:52,height:16,rx:6,fill:'#fff'})).concat([-70,70].map(x=>svgEl(l.car,'rect',{x:x-26,y:24,width:52,height:16,rx:6,fill:'#fff'})));
+  l.bar=svgEl(s2,'rect',{x:340,y:l.y+60,height:8,width:0,fill:l.col,rx:4});
+  l.txt=svgEl(s2,'text',{x:1780,y:l.y-86,class:'tag','text-anchor':'end',fill:'#9db4d6'});
+  l.st=svgEl(s2,'text',{x:1780,y:l.y+110,class:'tag','text-anchor':'end',fill:l.col});
+ });S2.lanes=lanes})();
+function drawS2(t){const τ=t-6.8;S2.lanes.forEach((l,i)=>{
+ const run=seg(τ,0,.9)*0, bt=1.1, u=seg(τ,bt,bt+l.T); const xb=700;
+ const approach=eo(seg(τ,-.4,bt)); let x=330+ (xb-330)*approach + l.D*(1-Math.pow(1-u,2));
+ l.car.setAttribute('transform',`translate(${x},${l.y})`);
+ const braking=τ>bt&&u<1; const pulse=i&&braking?(Math.floor(τ*14)%2):0; const locked=!i&&braking;
+ l.w.forEach(w=>w.setAttribute('fill',locked?'#ff3b4e':(i&&braking?(pulse?'#7dff6b':'#fff'):'#fff')));
+ l.skid.setAttribute('x',xb);l.skid.setAttribute('width',braking||u>=1?Math.max(0,x-xb):0);
+ l.skid.setAttribute('opacity',i?.35:.9);
+ l.bar.setAttribute('x',xb);l.bar.setAttribute('width',u>0?(x-xb):0);
+ l.txt.textContent=u>=1?`stops in ${(l.D/10).toFixed(0)} m*`:'';
+ l.st.textContent=braking?(locked?'WHEELS LOCKED · NO STEERING':'PULSING · STEERING KEPT'):(u>=1?'':'');});}
+// ---------- scene 4: architecture ----------
+const s4=$('s4svg'),S4={};
+(function(){
+ S4.p1=svgEl(s4,'line',{x1:470,y1:430,x2:600,y2:490,stroke:'#19e3ff55','stroke-width':3});
+ S4.p2=svgEl(s4,'line',{x1:840,y1:490,x2:970,y2:490,stroke:'#19e3ff55','stroke-width':3});
+ S4.p3=svgEl(s4,'line',{x1:600,y1:530,x2:470,y2:740,stroke:'#ff3df255','stroke-width':3});
+ S4.dots=[];for(let i=0;i<10;i++)S4.dots.push(svgEl(s4,'circle',{r:9,fill:i<5?'#19e3ff':'#ff3df2'}));
+ S4.bus=svgEl(s4,'rect',{x:1010,y:330,width:780,height:4,fill:'#7dff6b'});
+})();
+const CANF=['id 0x100  ts 4821937 µs  spd·thr·brk·steer','id 0x101  ts 4821942 µs  4 × wheel speed','id 0x210  ts 4822104 µs  ABS cmd: brake ×0.2','id 0x220  ts 4822110 µs  TC cmd: throttle ×0.4'];
+function drawS4(t){const a=t-22;
+ const heads=[[0,'The car is a real racing game.'],[2.6,'Its state streams into QNX — 120 times a second.'],[5.6,'ECUs talk on a CAN-style bus.'],[9,'Their commands flow back into the car.']];
+ let h='';for(const [s,x] of heads)if(a>=s)h=x;$('s4h').textContent=h;$('s4h').style.opacity=eo(seg(a%100,0,.5));
+ fade($('b_game'),t,22.2,34,.6,.6);fade($('b_dash'),t,26,34,.6,.6);fade($('b_bridge'),t,24.6,34,.6,.6);fade($('b_vm'),t,24.6,34,.6,.6);fade($('b_bus'),t,27.6,34,.6,.6);
+ [0,1,2,3].forEach(i=>fade($('e'+i),t,28.4+i*.25,34,.5,.6));fade($('e4'),t,29.6,34,.5,.6);
+ S4.p1.style.opacity=S4.p2.style.opacity=cl(a-2.4);S4.p3.style.opacity=cl(a-9);S4.bus.style.opacity=cl(a-5.6);
+ S4.dots.forEach((d,i)=>{let x,y,o=0;
+  if(i<5&&a>2.6){const f=((a*1.1+i/5)%1);const seg1=f<.5;const q=seg1?f*2:(f-.5)*2;x=seg1?470+130*q:840+130*q;y=seg1?430+60*q:490;o=Math.sin(f*Math.PI)}
+  else if(i>=5&&a>9){const f=((a*1.1+(i-5)/5)%1);x=600-130*f;y=530+210*f;o=Math.sin(f*Math.PI)}
+  else o=0; d.setAttribute('cx',x||0);d.setAttribute('cy',y||0);d.setAttribute('opacity',o)});
+ $('canf').innerHTML='<br>'+CANF[Math.floor(Math.max(0,a-5.6)*2)%4];$('canf').style.opacity=cl(a-5.8)}
+// ---------- scene 5: four ECUs ----------
+const s5=$('s5svg'),S5={cards:[]};
+(function(){const cols=['#ff3df2','#ff3b4e','#ffb020','#19e3ff'],names=['ENGINE','BRAKE · ABS','TRACTION','GATEWAY'],per=['10','5','10','50'],desc=['Rev limiter with hysteresis','Detects wheel lock · pulses brake pressure','Cuts power when driven wheels spin','Collects every signal · streams to the cluster'];
+ for(let i=0;i<4;i++){const x=90+i*440,g=svgEl(s5,'g',{transform:`translate(${x},300)`});
+  svgEl(g,'rect',{x:0,y:0,width:400,height:560,rx:28,fill:'#08111f',stroke:cols[i]+'66','stroke-width':1.5});
+  svgEl(g,'text',{x:30,y:100,fill:cols[i],style:'font:800 100px "Segoe UI"'}).textContent=per[i];
+  svgEl(g,'text',{x:i==1?100:i==3?150:150,y:100,fill:'#6f84a6',style:'font:600 36px "Segoe UI"'}).textContent='ms';
+  svgEl(g,'text',{x:30,y:158,fill:cols[i],style:'font:800 30px "Segoe UI";letter-spacing:.14em'}).textContent=names[i];
+  const d=svgEl(g,'text',{x:30,y:200,fill:'#9db4d6',style:'font:500 21px "Segoe UI"'});d.textContent=desc[i].length>34?desc[i].slice(0,desc[i].indexOf('·')>0?desc[i].indexOf('·')-1:34):desc[i];
+  const d2=svgEl(g,'text',{x:30,y:228,fill:'#9db4d6',style:'font:500 21px "Segoe UI"'});d2.textContent=desc[i].indexOf('·')>0?desc[i].slice(desc[i].indexOf('·')+2):'';
+  const area=svgEl(g,'g',{transform:'translate(30,260)'});S5.cards.push({g,area,col:cols[i]});
+  S5.cards[i].a=svgEl(area,'path',{fill:'none',stroke:cols[i],'stroke-width':4,'stroke-linejoin':'round'});
+  S5.cards[i].b=svgEl(area,'path',{fill:'none',stroke:'#ffffff55','stroke-width':2});
+  svgEl(area,'rect',{x:0,y:0,width:340,height:250,rx:12,fill:'none',stroke:'#1a2a42'});}})();
+function wave(fn,n=80,w=340){let d='';for(let i=0;i<=n;i++){const x=i/n*w,y=fn(i/n);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}return d}
+function drawS5(t){const a=t-34;S5.cards.forEach((c,i)=>{const p=eo(seg(a,.4+i*.5,1.3+i*.5));c.g.style.opacity=p;c.g.setAttribute('transform',`translate(${90+i*440},${300+(1-p)*40})`);
+  const T=a*1.3;
+  if(i==0){c.a.setAttribute('d',wave(x=>{const ph=(x*2.2+T)%1;const r=ph<.8?ph/.8:1-(ph-.8)/.2*.18;return 240-Math.min(1,r*.98+(ph>=.8?0:0))*200}));c.b.setAttribute('d','M0 55 L340 55')}
+  if(i==1){c.a.setAttribute('d',wave(x=>{const ph=(x*3+T*1.2)%1;return ph<.45?60:ph<.7?200:60},120));c.b.setAttribute('d',wave(x=>200-((x*3+T*1.2)%1)*0))}
+  if(i==2){c.a.setAttribute('d',wave(x=>{const ph=(x*1.6+T*.6)%1;return 230-(ph<.25?200:ph<.4?90+Math.sin(ph*60)*10:ph<.55?160:200)},120));c.b.setAttribute('d',wave(x=>{const ph=(x*1.6+T*.6)%1;return 230-(ph<.25?200:ph<.4?210:200)}))}
+  if(i==3){c.a.setAttribute('d','');c.b.setAttribute('d','');const pts=c.pts||(c.pts=[...Array(8)].map((_,k)=>svgEl(c.area,'circle',{r:10,fill:c.col})));pts.forEach((q,k)=>{const f=((a*.8+k/8)%1);q.setAttribute('cx',20+f*300);q.setAttribute('cy',60+(k%4)*45);q.setAttribute('opacity',Math.sin(f*Math.PI))})}})}
+// ---------- scene 6: loops ----------
+const s6=$('s6svg'),S6={};
+(function(){const rows=[['ENGINE',10,'#ff3df2'],['ABS',5,'#ff3b4e'],['TRACTION',10,'#ffb020'],['GATEWAY',50,'#19e3ff']];S6.rows=rows.map((r,i)=>{const y=290+i*150;
+ svgEl(s6,'text',{x:120,y:y+10,fill:r[2],style:'font:800 30px "Segoe UI";letter-spacing:.12em'}).textContent=r[0];svgEl(s6,'text',{x:120,y:y+48,class:'lbl'}).textContent=r[1]+' ms period';
+ svgEl(s6,'line',{x1:430,x2:1800,y1:y,y2:y,stroke:'#1c2c44','stroke-width':2});const ticks=[];for(let k=0;k*r[1]<=100;k++){const x=430+k*r[1]/100*1370;ticks.push(svgEl(s6,'rect',{x:x-5,y:y-26,width:10,height:52,rx:3,fill:r[2],opacity:.18}));ticks[k]._x=x}
+ return{ticks,y,col:r[2]}});
+ S6.head=svgEl(s6,'rect',{x:430,y:240,width:3,height:560,fill:'#fff',opacity:.8});S6.t=svgEl(s6,'text',{x:430,y:228,class:'lbl'});
+ for(let k=0;k<=10;k++)svgEl(s6,'text',{x:430+k*137,y:830,class:'lbl','text-anchor':'middle',style:'font-size:20px'}).textContent=(k*10)+' ms'})();
+function drawS6(t){const a=t-46,ph=(a*.14)%1;S6.head.setAttribute('x',430+ph*1370);S6.t.setAttribute('x',430+ph*1370);S6.t.textContent='';
+ S6.rows.forEach(r=>r.ticks.forEach(k=>{const hit=k._x<=430+ph*1370+2;const near=Math.abs(k._x-(430+ph*1370))<14;k.setAttribute('opacity',hit?1:.18);k.setAttribute('transform',near?`translate(0,-${3})`:'')}));}
+// ---------- scene 7: watchdog ----------
+const s7=$('s7svg'),S7={};
+(function(){const rows=[['ENGINE','#ff3df2'],['ABS','#ff3b4e'],['TRACTION','#ffb020'],['GATEWAY','#19e3ff']];S7.rows=rows.map((r,i)=>{const y=290+i*130;svgEl(s7,'text',{x:120,y:y+10,fill:r[1],style:'font:800 30px "Segoe UI";letter-spacing:.12em'}).textContent=r[0];
+ const p=svgEl(s7,'path',{fill:'none',stroke:r[1],'stroke-width':4,'stroke-linejoin':'round'});const st=svgEl(s7,'text',{x:1800,y:y+10,class:'tag','text-anchor':'end',fill:'#7dff6b'});return{y,p,st,col:r[1]}});
+ S7.mode=svgEl(s7,'text',{x:960,y:870,class:'tag','text-anchor':'middle',style:'font-size:34px'});S7.tl=svgEl(s7,'text',{x:960,y:925,class:'lbl','text-anchor':'middle'})})();
+function drawS7(t){const a=t-54,kill=1.6,back=4.2;
+ S7.rows.forEach((r,i)=>{const dead=i==1&&a>=kill&&a<back;let d='';for(let k=0;k<=140;k++){const x=430+k*9.8,tt=a*1.0-(140-k)*.03;const ph=((tt*1.3)%1+1)%1;let y=r.y;
+   if(i==1&&tt>=kill&&tt<back)y=r.y; else y=r.y-(ph<.08?-40*Math.sin(ph/.08*Math.PI)*-1:0)*0-(ph<.1?60*Math.sin(ph/.1*Math.PI):0)+(ph>.1&&ph<.18?18*Math.sin((ph-.1)/.08*Math.PI):0);
+   d+=(k?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
+  r.p.setAttribute('d',d);r.p.setAttribute('stroke',dead?'#ff3b4e':r.col);r.st.textContent=dead?'DOWN':(i==1&&a>=back&&a<back+1.2?'RESTARTED':'ALIVE');r.st.setAttribute('fill',dead?'#ff3b4e':'#7dff6b')});
+ const m=a<kill?['NORMAL','#7dff6b']:a<kill+1?['DEGRADED · ABS lost → plain brakes','#ffb020']:a<back?['DEGRADED · watchdog restarting ABS','#ffb020']:a<back+1.2?['RECOVERING','#19e3ff']:['NORMAL','#7dff6b'];
+ S7.mode.textContent=m[0];S7.mode.setAttribute('fill',m[1]);
+ S7.tl.textContent=a<kill?'':a<back?'fault → detected in ~100 ms':'back on the bus ~45 ms later  ·  ≈150 ms total';
+ $('s7c').innerHTML=a<kill?'Heartbeats from every ECU. The supervisor is listening.':a<back?'<b style="color:#fff">ABS process crashes.</b> Missed heartbeat. Mode drops. Safe defaults apply.':'<b style="color:#fff">Respawned by the supervisor.</b> The car never lost its brakes.'}
+// ---------- master timeline ----------
+const SC=[['s1',0,6.5],['s2',6.5,16.5],['s3',16.5,22.5],['s4',22.5,34.5],['s5',34.5,46.5],['s6',46.5,54.5],['s7',54.5,64.5],['s8',64.5,69],['s9',90,98],['s10',98,106]];
+window.render=function(t){
+ SC.forEach(([id,a,b])=>{const e=$(id);e.style.opacity=Math.min(eo(seg(t,a,a+.55)),1-eo(seg(t,b-.55,b)))*1; e.style.pointerEvents='none'});
+ // s1
+ rise($('s1a'),t,.5);rise($('s1b'),t,1.7,1.1);rise($('s1c'),t,3.7);
+ // s2
+ drawS2(t);rise($('s2h'),t,6.7,.8,20);
+ // s3
+ rise($('s3a'),t,17,.8);const b3=eo(seg(t,17.2,19));$('s3b').style.opacity=b3;$('s3b').style.transform=`scale(${.9+.1*b3})`;$('s3b').style.letterSpacing=(.35-.15*b3)+'em';rise($('s3c'),t,19.4);
+ // s4-s7
+ if(t>=22&&t<35)drawS4(t);if(t>=34&&t<47)drawS5(t);if(t>=46&&t<55)drawS6(t);if(t>=54&&t<65)drawS7(t);
+ fade($('s4h'),t,22.5,34.5,.5,.4);rise($('s5h'),t,34.8,.7,20);rise($('s6h'),t,46.8,.7,20);rise($('s6c'),t,49.5,.7,20);rise($('s7h'),t,54.8,.7,20);
+ rise($('s8a'),t,64.8,.7);rise($('s8b'),t,65.6,.7);
+ // s9/s10
+ rise($('s9k'),t,90.2,.6);rise($('s9n'),t,90.8,.9);rise($('s9f'),t,92.6,.6);
+ document.querySelectorAll('[data-to]').forEach(e=>{const k=eo(seg(t,91.4,93));e.textContent=(+e.dataset.to*k).toFixed(+e.dataset.dec)});
+ rise($('s10a'),t,98.4,.7);const b10=eo(seg(t,98.6,100.4));$('s10b').style.opacity=b10;$('s10b').style.transform=`scale(${.92+.08*b10})`;rise($('s10c'),t,100.8);rise($('s10d'),t,102.2);
+ $('bar').style.width=(t/106*100)+'%'};
+render(0);
+</script></body></html>

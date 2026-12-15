@@ -1,0 +1,215 @@
+﻿<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX · QNX Real-Time Cluster</title>
+<style>
+:root{--bg:#06080c;--panel:#0b0f16;--edge:#1a2433;--txt:#cfe3ff;--dim:#5d7391;--cyan:#19e3ff;--mag:#ff3df2;--lime:#7dff6b;--amb:#ffb020;--red:#ff3b4e;--blue:#4d8dff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+#app{display:flex;height:100vh}
+#gamewrap{flex:1;position:relative;background:#000;min-width:0}
+#game{width:100%;height:100%;border:0;display:block}
+#side{width:min(560px,42vw);min-width:430px;background:radial-gradient(1200px 500px at 50% -10%,#0f1a2b 0,#06080c 60%);border-left:1px solid var(--edge);padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.card{background:linear-gradient(180deg,#0d131d,#090d14);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;position:relative}
+.card h3{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+#top{display:flex;justify-content:space-between;align-items:center}
+#brand{font-weight:800;letter-spacing:.28em;font-size:13px}
+#brand b{color:var(--cyan)}
+.pill{font-size:10px;letter-spacing:.14em;padding:3px 9px;border-radius:99px;border:1px solid var(--edge);color:var(--dim);text-transform:uppercase}
+.pill.ok{color:var(--lime);border-color:#2b6a2c}.pill.warn{color:var(--amb);border-color:#7a5410}.pill.bad{color:var(--red);border-color:#7a1f2b;animation:blink 1s infinite}
+#links{display:flex;gap:6px;flex-wrap:wrap}
+@keyframes blink{50%{opacity:.45}}
+#cluster{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 8px}
+#cluster canvas{width:100%;aspect-ratio:1/1;display:block}
+#lights{display:flex;gap:8px;justify-content:center;margin-top:2px}
+.light{flex:1;text-align:center;padding:7px 0;border-radius:8px;border:1px solid var(--edge);font-weight:800;letter-spacing:.14em;font-size:11px;color:#2a3a50;background:#080b11;transition:all .08s}
+.light.on.abs{color:#fff;background:#b8231f;border-color:var(--red);box-shadow:0 0 18px #ff3b4e88}
+.light.on.tc{color:#1a1000;background:var(--amb);border-color:#ffd37a;box-shadow:0 0 18px #ffb02088}
+.light.on.lim{color:#fff;background:#8a1fd1;border-color:var(--mag);box-shadow:0 0 18px #ff3df288}
+.light.on.mode{color:#001a10;background:var(--lime);border-color:#b6ffa8;box-shadow:0 0 14px #7dff6b66}
+.light.on.mode.deg{background:var(--amb);color:#201400;box-shadow:0 0 14px #ffb02066}
+.light.on.mode.safe{background:var(--red);color:#fff;box-shadow:0 0 14px #ff3b4e88}
+.light.on.mode.rec{background:var(--cyan);color:#00131a;box-shadow:0 0 14px #19e3ff77}
+canvas.g{width:100%;height:92px;display:block}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--dim);letter-spacing:.06em}
+.legend i{display:inline-block;width:9px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:9px;letter-spacing:.16em;color:var(--dim);font-weight:600;text-align:right;padding:2px 4px;text-transform:uppercase}
+th:first-child,td:first-child{text-align:left}
+td{padding:5px 4px;text-align:right;border-top:1px solid #121b29;font-size:12px}
+td.n{font-weight:700;letter-spacing:.06em;font-size:11px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--lime);box-shadow:0 0 8px var(--lime)}
+.dot.dead{background:var(--red);box-shadow:0 0 8px var(--red);animation:blink .6s infinite}
+.btn{font:700 9px "Segoe UI";letter-spacing:.14em;padding:4px 7px;border-radius:6px;border:1px solid #3a2330;background:#1a0d12;color:#ff8a98;cursor:pointer;text-transform:uppercase}
+.btn:hover{background:#2b121a;border-color:var(--red)}.btn.st{border-color:#3a3320;background:#171208;color:#ffd37a}.btn.st:hover{border-color:var(--amb);background:#241b09}
+#log{height:118px;overflow-y:auto;font:11px/1.5 Consolas,monospace}
+#log div{border-top:1px solid #101826;padding:1px 0;display:flex;gap:8px}
+#log .t{color:var(--dim);flex:none}.k-down{color:var(--red)}.k-up{color:var(--lime)}.k-inj{color:var(--amb)}.k-info{color:var(--cyan)}
+#title{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:22px;background:radial-gradient(900px 600px at 50% 40%,#0f2036 0,#04060a 70%);transition:opacity .5s}
+#title.hide{opacity:0;pointer-events:none}
+#title h1{font-size:clamp(40px,7vw,92px);letter-spacing:.34em;font-weight:900;padding-left:.34em;background:linear-gradient(90deg,var(--cyan),var(--mag));-webkit-background-clip:text;background-clip:text;color:transparent}
+#title h2{font-weight:500;letter-spacing:.42em;color:var(--dim);font-size:13px;text-transform:uppercase}
+#title .chk{display:grid;grid-template-columns:repeat(3,auto);gap:10px 26px;font-size:12px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+#start{font:800 15px "Segoe UI";letter-spacing:.4em;padding:16px 46px 16px 52px;border-radius:99px;border:1px solid var(--cyan);color:var(--cyan);background:#0a1c27;cursor:pointer;box-shadow:0 0 30px #19e3ff44}
+#start:hover{background:var(--cyan);color:#001018;box-shadow:0 0 50px #19e3ffaa}
+#title small{color:var(--dim);letter-spacing:.2em;font-size:10px;text-transform:uppercase}
+body.video #gamewrap,body.video #title{display:none}body.video #side{width:560px;min-width:0;border:0;zoom:.93;height:auto}body.video #app{display:block}
+@media (max-width:1100px){#app{flex-direction:column}#side{width:100%;min-width:0;height:55vh;border-left:0;border-top:1px solid var(--edge)}}
+</style>
+</head>
+<body>
+<div id="title">
+  <h2>QNX Global Hackathon · Automotive</h2>
+  <h1>APEX</h1>
+  <h2>Real-time vehicle ECU cluster</h2>
+  <div class="chk"><span id="c-bridge">○ bridge</span><span id="c-vm">○ QNX ECUs</span><span id="c-game">○ game</span></div>
+  <button id="start">START</button>
+  <small>drive the car · break an ECU · watch QNX recover it</small>
+</div>
+<div id="app">
+  <div id="gamewrap"><iframe id="game" title="Apex Formula" allow="autoplay; fullscreen; gamepad"></iframe></div>
+  <aside id="side">
+    <div id="top"><div id="brand">APEX<b>·</b>QNX</div><div id="links"><span class="pill" id="p-vm">QNX</span><span class="pill" id="p-game">game</span><span class="pill" id="p-rtt">loop — ms</span></div></div>
+    <div class="card" id="cluster-card">
+      <div id="cluster"><canvas id="gSpeed"></canvas><canvas id="gRpm"></canvas></div>
+      <div id="lights"><div class="light abs" id="lABS">ABS</div><div class="light tc" id="lTC">TC</div><div class="light lim" id="lLIM">REV LIM</div><div class="light mode" id="lMode">NORMAL</div></div>
+    </div>
+    <div class="card"><h3>Driver inputs <span class="legend"><span><i style="background:var(--lime)"></i>throttle</span><span><i style="background:var(--red)"></i>brake</span></span></h3><canvas class="g" id="gIn"></canvas></div>
+    <div class="card"><h3>Wheel speeds km/h <span class="legend"><span><i style="background:var(--cyan)"></i>FL</span><span><i style="background:var(--blue)"></i>FR</span><span><i style="background:var(--amb)"></i>RL</span><span><i style="background:var(--mag)"></i>RR</span><span><i style="background:#fff"></i>car</span></span></h3><canvas class="g" id="gWh"></canvas></div>
+    <div class="card"><h3>ECU interventions <span class="legend"><span><i style="background:var(--red)"></i>ABS brake</span><span><i style="background:var(--amb)"></i>TC throttle</span><span><i style="background:var(--mag)"></i>engine cut</span></span></h3><canvas class="g" id="gEcu"></canvas></div>
+    <div class="card"><h3>ECU timing · QNX SCHED_FIFO <span id="msgs" class="legend"></span></h3>
+      <table><thead><tr><th>ECU</th><th>period</th><th>avg jit</th><th>max jit</th><th>miss</th><th>fault inject</th></tr></thead><tbody id="ecus"></tbody></table></div>
+    <div class="card"><h3>Fault &amp; event log</h3><div id="log"></div></div>
+  </aside>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const ECUS = [["ENGINE","10 ms"],["BRAKE / ABS","5 ms"],["TRACTION","10 ms"],["GATEWAY","50 ms"]];
+const MODES = ["NORMAL","DEGRADED","SAFE MODE","RECOVERING"], MODE_CLS = ["","deg","safe","rec"];
+const COL = {cyan:"#19e3ff",mag:"#ff3df2",lime:"#7dff6b",amb:"#ffb020",red:"#ff3b4e",blue:"#4d8dff"};
+let T = null, link = {vm:false, game:false}, tlmAt = -1e9, lastMode = 0, started = false, gwLost = false, prevAlive = 15;
+const smooth = {speed:0, rpm:0}, N = 220;
+const hist = {thr:[], brk:[], w:[[],[],[],[]], car:[], abs:[], tc:[], eng:[]};
+function push(a, v){ a.push(v); if (a.length > N) a.shift(); }
+
+// ---------- websocket ----------
+let ws;
+function connect(){
+  ws = new WebSocket(`ws://${location.hostname}:8765`);
+  ws.onopen = () => { ws.send(JSON.stringify({role:"dash"})); $("c-bridge").textContent = "● bridge"; $("c-bridge").style.color = COL.lime; };
+  ws.onclose = () => { $("c-bridge").textContent = "○ bridge"; $("c-bridge").style.color = ""; setTimeout(connect, 800); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); m.type === "tlm" ? onTlm(m) : onLink(m); };
+}
+function fault(ecu, kind){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:"fault", ecu, kind, ms:150})); }
+function log(cls, text){
+  const d = document.createElement("div"), t = new Date().toLocaleTimeString([], {hour12:false});
+  d.innerHTML = `<span class="t">${t}</span><span class="${cls}">${text}</span>`;
+  const L = $("log"); L.prepend(d); while (L.children.length > 80) L.lastChild.remove();
+}
+function onTlm(m){
+  T = m; tlmAt = performance.now();
+  if (gwLost){ gwLost = false; log("k-up", "telemetry restored — gateway ECU back"); }
+  push(hist.thr, m.thr); push(hist.brk, m.brk);
+  m.wheel.forEach((w, i) => push(hist.w[i], w * 3.6)); push(hist.car, m.speed * 3.6);
+  push(hist.abs, m.abs.scale); push(hist.tc, m.tc.scale); push(hist.eng, m.eng.scale);
+  for (const [ecu, ev, detail] of m.ev){
+    const n = ECUS[ecu] ? ECUS[ecu][0] : "ECU " + ecu;
+    if (ev === 1) log("k-down", `${n} ECU DOWN — watchdog: heartbeat lost`);
+    else if (ev === 2) log("k-up", `${n} ECU recovered in ${detail} ms (restarted by supervisor)`);
+    else if (ev === 3) log("k-inj", `FAULT INJECTED: ${n} ECU crash`);
+    else if (ev === 4) log("k-inj", `FAULT INJECTED: ${n} ECU stalls +150 ms/cycle`);
+  }
+  if (m.mode !== lastMode){ log(m.mode === 0 ? "k-up" : m.mode === 3 ? "k-info" : "k-down", `vehicle mode → ${MODES[m.mode]}`); lastMode = m.mode; }
+}
+function onLink(m){
+  link = m;
+  setPill("p-vm", m.vm ? "QNX ECUs online" : "QNX offline", m.vm ? "ok" : "bad");
+  setPill("p-game", m.game ? "game linked" : "game idle", m.game ? "ok" : "warn");
+  setPill("p-rtt", m.act ? `loop ${m.rttAvg.toFixed(1)} ms · ${m.stateHz} Hz` : "loop — ms", m.act ? "ok" : "warn");
+  $("c-vm").textContent = (m.vm ? "● " : "○ ") + "QNX ECUs"; $("c-vm").style.color = m.vm ? COL.lime : "";
+  $("c-game").textContent = (m.game ? "● " : "○ ") + "game"; $("c-game").style.color = m.game ? COL.lime : "";
+}
+function setPill(id, text, cls){ const e = $(id); e.textContent = text; e.className = "pill " + cls; }
+
+// ---------- gauges ----------
+function fit(c){ const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w*r) || c.height !== Math.round(h*r)){ c.width = Math.round(w*r); c.height = Math.round(h*r); } const g = c.getContext("2d"); g.setTransform(r,0,0,r,0,0); return [g, w, h]; }
+function gauge(c, val, max, o){
+  const [g, w, h] = fit(c), cx = w/2, cy = h/2, R = Math.min(w, h)*0.44, a0 = Math.PI*0.78, a1 = Math.PI*2.22, f = Math.min(1, Math.max(0, val/max));
+  g.clearRect(0,0,w,h);
+  g.lineCap = "round"; g.lineWidth = R*0.13; g.strokeStyle = "#101a28"; g.beginPath(); g.arc(cx,cy,R,a0,a1); g.stroke();
+  const grad = g.createConicGradient(Math.PI*0.78, cx, cy);
+  o.stops.forEach(([p,col]) => grad.addColorStop(p*0.72, col));
+  g.strokeStyle = grad; g.shadowColor = o.glow; g.shadowBlur = 18;
+  if (f > 0.002){ g.beginPath(); g.arc(cx,cy,R,a0,a0+(a1-a0)*f); g.stroke(); }
+  g.shadowBlur = 0;
+  g.lineWidth = 1.5; g.font = `600 ${R*0.1}px Segoe UI`; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let i = 0; i <= o.ticks; i++){
+    const a = a0 + (a1-a0)*i/o.ticks, big = i % o.every === 0, r1 = R*0.78, r2 = R*(big ? 0.66 : 0.72);
+    g.strokeStyle = big ? "#6f88a8" : "#2a3b52"; g.beginPath(); g.moveTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1); g.lineTo(cx+Math.cos(a)*r2, cy+Math.sin(a)*r2); g.stroke();
+    if (big){ g.fillStyle = (o.red && i/o.ticks >= o.red) ? COL.red : "#7d93b1"; g.fillText(o.label(i), cx+Math.cos(a)*R*0.54, cy+Math.sin(a)*R*0.54); }
+  }
+  g.fillStyle = "#e9f4ff"; g.font = `800 ${R*0.46}px Segoe UI`; g.fillText(o.read(val), cx, cy+R*0.02);
+  g.fillStyle = "#5d7391"; g.font = `600 ${R*0.11}px Segoe UI`; g.fillText(o.unit, cx, cy+R*0.34);
+  if (o.sub){ g.fillStyle = COL.cyan; g.font = `800 ${R*0.2}px Segoe UI`; g.fillText(o.sub, cx, cy+R*0.62); }
+}
+// ---------- line graphs ----------
+function graph(c, series, o){
+  const [g, w, h] = fit(c); g.clearRect(0,0,w,h);
+  g.strokeStyle = "#111a28"; g.lineWidth = 1; g.font = "9px Segoe UI"; g.fillStyle = "#3d516b"; g.textAlign = "left";
+  for (let i = 0; i <= 4; i++){ const y = 4 + (h-8)*i/4; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); g.fillText((o.max*(1-i/4)).toFixed(o.max > 10 ? 0 : 1), 3, y-2); }
+  for (const s of series){
+    const a = s.d; if (a.length < 2) continue;
+    g.strokeStyle = s.c; g.lineWidth = s.w || 1.8; g.shadowColor = s.c; g.shadowBlur = s.dash ? 0 : 8; g.setLineDash(s.dash || []);
+    g.beginPath();
+    for (let i = 0; i < a.length; i++){ const x = w - (a.length-1-i)*(w/(N-1)), y = 4 + (h-8)*(1 - Math.min(1, Math.max(0, a[i]/o.max))); i ? g.lineTo(x,y) : g.moveTo(x,y); }
+    g.stroke();
+  }
+  g.shadowBlur = 0; g.setLineDash([]);
+}
+// ---------- ECU table ----------
+const rows = ECUS.map(([n, p], i) => { const tr = document.createElement("tr"); tr.innerHTML = `<td class="n"><span class="dot"></span>${n} <span style="color:var(--dim);font-weight:400">${p}</span></td><td></td><td></td><td></td><td></td><td><button class="btn">kill</button> <button class="btn st">stall</button></td>`; $("ecus").appendChild(tr); const b = tr.querySelectorAll("button"); b[0].onclick = () => fault(i, 1); b[1].onclick = () => fault(i, 2); return tr; });
+function jcol(j, p){ const r = j/p; return r < 0.06 ? COL.lime : r < 0.25 ? COL.amb : COL.red; }
+function updateTable(){
+  const fresh = performance.now() - tlmAt < 400;
+  rows.forEach((tr, i) => {
+    const td = tr.children, dead = !fresh || !(T.alive & (1 << i));
+    td[0].firstChild.className = "dot" + (dead ? " dead" : "");
+    if (!T) return;
+    const e = T.ecu[i];
+    td[1].textContent = (e[0]/1000).toFixed(0) + " ms";
+    td[2].textContent = e[1] + " µs"; td[2].style.color = jcol(e[1], e[0]);
+    td[3].textContent = e[2] + " µs"; td[3].style.color = jcol(e[2], e[0]);
+    td[4].textContent = e[3]; td[4].style.color = e[3] ? COL.red : "#5d7391";
+    tr.style.opacity = dead ? 0.55 : 1;
+  });
+  $("msgs").textContent = T ? `${T.msgs.toLocaleString()} CAN frames` : "";
+}
+// ---------- frame loop ----------
+function frame(){
+  requestAnimationFrame(frame);
+  if (!started && !T) { /* idle */ }
+  const fresh = performance.now() - tlmAt < 400;
+  if (!fresh && T && !gwLost && started){ gwLost = true; log("k-down", "TELEMETRY LOST — gateway ECU silent"); }
+  const sp = T ? T.speed*3.6 : 0, rpm = T ? T.rpm : 0;
+  smooth.speed += (sp - smooth.speed)*0.25; smooth.rpm += (rpm - smooth.rpm)*0.3;
+  gauge($("gSpeed"), smooth.speed, 360, {ticks:18, every:3, label:i=>i*20, read:v=>Math.round(v), unit:"KM/H", glow:"#19e3ff", stops:[[0,"#19e3ff"],[.7,"#4d8dff"],[1,"#ff3df2"]]});
+  const g = T ? T.gear : 0;
+  gauge($("gRpm"), smooth.rpm, 15000, {ticks:15, every:1, label:i=>i, read:v=>(v/1000).toFixed(1), unit:"RPM ×1000", sub:g > 0 ? "GEAR " + g : g < 0 ? "R" : "N", red:0.88, glow:"#7dff6b", stops:[[0,"#7dff6b"],[.6,"#ffb020"],[1,"#ff3b4e"]]});
+  graph($("gIn"), [{d:hist.thr, c:COL.lime}, {d:hist.brk, c:COL.red}], {max:1});
+  graph($("gWh"), [{d:hist.car, c:"#ffffff", w:1, dash:[4,3]}, ...hist.w.map((d,i) => ({d, c:[COL.cyan,COL.blue,COL.amb,COL.mag][i]}))], {max:360});
+  graph($("gEcu"), [{d:hist.abs, c:COL.red}, {d:hist.tc, c:COL.amb}, {d:hist.eng, c:COL.mag, w:1.2}], {max:1});
+  const on = fresh && T;
+  $("lABS").classList.toggle("on", !!(on && T.abs.on)); $("lTC").classList.toggle("on", !!(on && T.tc.on)); $("lLIM").classList.toggle("on", !!(on && T.eng.lim));
+  const lm = $("lMode"); lm.className = "light mode on " + (on ? MODE_CLS[T.mode] : "safe"); lm.textContent = on ? MODES[T.mode] : "NO LINK";
+  updateTable();
+}
+$("start").onclick = () => { started = true; $("title").classList.add("hide"); $("game").src = "/game/"; $("game").onload = () => $("game").contentWindow.focus(); log("k-info", "session started — QNX ECU stack linked"); };
+connect(); frame();
+if (location.hash === '#video') document.body.classList.add('video');
+else if (location.hash === '#go') { $('start').click(); $('title').style.display = 'none'; }
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -- launch-video cards (rendered by tools/record_cards.mjs, composed by tools/compose_video.py) -->
+<html><head><meta charset="utf-8"><title>APEX launch cards</title>
+<style>
+:root{--cyan:#19e3ff;--mag:#ff3df2;--lime:#7dff6b;--amb:#ffb020;--red:#ff3b4e;--dim:#6b82a3;--ink:#eaf3ff}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#03050a;color:var(--ink);font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+body::before{content:"";position:absolute;inset:0;background:
+ radial-gradient(1200px 700px at 70% 20%,#12335522,transparent 60%),radial-gradient(900px 600px at 15% 90%,#4a114a22,transparent 60%),
+ repeating-linear-gradient(90deg,#ffffff06 0 1px,transparent 1px 96px),repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 96px)}
+.scene{position:absolute;inset:0;opacity:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .55s ease}
+.scene.on{opacity:1}
+.kick{font-size:24px;letter-spacing:.5em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.huge{font-size:210px;font-weight:900;letter-spacing:.28em;padding-left:.28em;line-height:1;background:linear-gradient(95deg,var(--cyan) 10%,#7b7bff 50%,var(--mag) 90%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 40px #19e3ff40)}
+.h1{font-size:92px;font-weight:800;letter-spacing:-.01em;line-height:1.08;text-align:center}
+.h2{font-size:56px;font-weight:700;text-align:center}
+.sub{font-size:34px;color:#9db4d6;text-align:center;line-height:1.4;max-width:1300px}
+.grad{background:linear-gradient(95deg,var(--cyan),var(--mag));-webkit-background-clip:text;color:transparent}
+/* entrance animations restart every time a scene turns on */
+.scene.on .in{animation:in .9s cubic-bezier(.2,.8,.2,1) both}
+.scene.on .in.d1{animation-delay:.25s}.scene.on .in.d2{animation-delay:.6s}.scene.on .in.d3{animation-delay:1s}.scene.on .in.d4{animation-delay:1.5s}.scene.on .in.d5{animation-delay:2s}
+@keyframes in{from{opacity:0;transform:translateY(34px) scale(.98);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+.stack{display:flex;flex-direction:column;align-items:center;gap:30px}
+/* architecture */
+#arch{position:relative;width:1740px;height:640px;margin-top:84px}
+.box{position:absolute;border:1.5px solid #27456a;border-radius:20px;background:linear-gradient(180deg,#0c1626,#08101c);padding:16px 22px;font-size:25px;text-align:center;box-shadow:0 0 40px #19e3ff14}
+.box b{display:block;font-size:29px;color:var(--cyan);margin-bottom:6px;letter-spacing:.04em}.box small{display:block;color:var(--dim);font-size:20px;margin-top:4px}
+.q{border-color:#7dff6b55}.q b{color:var(--lime)}
+#frame{position:absolute;left:770px;top:-8px;width:960px;height:660px;border:2px dashed #7dff6b44;border-radius:26px}
+#flabel{position:absolute;left:800px;top:-48px;font-size:21px;letter-spacing:.34em;color:var(--lime);font-weight:700}
+.pk{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--cyan);box-shadow:0 0 20px var(--cyan),0 0 40px var(--cyan)}
+/* ECU cards */
+.cards{display:flex;gap:28px;margin-top:50px}
+.card{width:400px;padding:34px 30px;border-radius:24px;border:1.5px solid #27456a;background:linear-gradient(180deg,#0d1a2e,#08111f);text-align:left}
+.card .n{font-size:110px;font-weight:900;line-height:1}.card .n i{font-size:40px;font-style:normal;color:var(--dim);margin-left:8px;font-weight:600}
+.card .t{font-size:30px;font-weight:800;letter-spacing:.16em;margin:12px 0 8px}.card .d{font-size:24px;color:#9db4d6;line-height:1.35}
+/* chips */
+.chips{display:flex;gap:22px;margin-top:46px}
+.chip{padding:20px 34px;border-radius:99px;border:1.5px solid #27456a;font-size:30px;font-weight:700;background:#0a1424}
+/* stats */
+.stats{display:flex;gap:70px;margin-top:56px}
+.stat{text-align:center;min-width:420px}.stat .v{font-size:150px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}.stat .u{font-size:42px;color:var(--dim);margin-left:6px}.stat .l{font-size:28px;color:#9db4d6;margin-top:14px;line-height:1.35}
+#bar{position:absolute;left:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--cyan),var(--mag));width:0;opacity:.9}
+.brand{position:absolute;left:46px;top:34px;font-size:22px;letter-spacing:.42em;font-weight:800;color:#c8d9f2}.brand b{color:var(--cyan)}
+.foot{position:absolute;bottom:46px;font-size:22px;color:var(--dim);letter-spacing:.12em}
+</style></head><body>
+<div class="brand">APEX<b>·</b>QNX</div>
+
+<!-- 0-5 hook -->
+<div class="scene" id="a0"><div class="stack"><div class="h1 in">Every car on the road is a<br><span class="grad">network of computers.</span></div><div class="sub in d3">Each one has milliseconds to get it right. Every time.</div></div></div>
+<!-- 5-11 title -->
+<div class="scene" id="a1"><div class="stack"><div class="kick in">QNX Global Hackathon · Automotive &amp; Mobility</div><div class="huge in d1">APEX</div><div class="h2 in d3" style="font-weight:500;color:#cfe0fa">A race car's brain, running on <span class="grad">QNX 8.0</span></div></div></div>
+<!-- 11-22 architecture -->
+<div class="scene" id="a2"><div class="h2 in">A real game is the car. Real ECUs run on QNX.</div>
+ <div id="arch">
+  <div class="box" style="left:0;top:30px;width:400px"><b>APEX FORMULA</b>the car · a real racing game<small>speed · pedals · steering · gear · RPM · 4 wheels @ 120 Hz</small></div>
+  <div class="box" style="left:0;top:400px;width:400px"><b>LIVE CLUSTER</b>gauges · graphs · jitter · faults</div>
+  <div class="box" style="left:470px;top:215px;width:230px"><b>BRIDGE</b>WebSocket ⇄ UDP<small>times the loop</small></div>
+  <div id="frame"></div><div id="flabel">QNX SDP 8.0 · QEMU VM</div>
+  <div class="box q" style="left:810px;top:10px;width:240px"><b>vif</b>sensors &amp; actuators</div>
+  <div class="box q" style="left:810px;top:280px;width:240px"><b>canbus</b>CAN-style frames<small>id · µs timestamp · 8 B</small></div>
+  <div class="box q" style="left:1100px;top:10px;width:290px"><b>ENGINE</b>10 ms · rev limiter</div>
+  <div class="box q" style="left:1410px;top:10px;width:290px"><b>BRAKE / ABS</b>5 ms · wheel lock</div>
+  <div class="box q" style="left:1100px;top:190px;width:290px"><b>TRACTION</b>10 ms · power cut</div>
+  <div class="box q" style="left:1410px;top:190px;width:290px"><b>GATEWAY</b>50 ms · telemetry</div>
+  <div class="box q" style="left:1100px;top:380px;width:600px"><b>SUPERVISOR · WATCHDOG</b>heartbeats · restart · SAFE / DEGRADED modes<small>every ECU is its own SCHED_FIFO process</small></div>
+  <div class="box q" style="left:810px;top:470px;width:240px;padding:12px"><small style="margin:0">absolute-deadline loops<br>jitter measured live</small></div>
+ </div></div>
+<!-- 22-31 ECUs -->
+<div class="scene" id="a3"><div class="kick in">Four ECUs · four fixed-period loops</div>
+ <div class="cards">
+  <div class="card in d1"><div class="n" style="color:var(--mag)">10<i>ms</i></div><div class="t" style="color:var(--mag)">ENGINE</div><div class="d">Rev limiter with hysteresis. Throttle cut and restore.</div></div>
+  <div class="card in d2"><div class="n" style="color:var(--red)">5<i>ms</i></div><div class="t" style="color:var(--red)">BRAKE · ABS</div><div class="d">Detects wheel lock-up. Pulses brake pressure.</div></div>
+  <div class="card in d3"><div class="n" style="color:var(--amb)">10<i>ms</i></div><div class="t" style="color:var(--amb)">TRACTION</div><div class="d">Cuts power when driven wheels outrun the car.</div></div>
+  <div class="card in d4"><div class="n" style="color:var(--cyan)">50<i>ms</i></div><div class="t" style="color:var(--cyan)">GATEWAY</div><div class="d">Collects every signal. Streams to the cluster.</div></div>
+ </div></div>
+<!-- 31-38 teaser -->
+<div class="scene" id="a4"><div class="stack"><div class="h1 in">Now drive it.<br><span class="grad">Then break it.</span></div>
+ <div class="chips"><div class="chip in d2" style="color:var(--amb);border-color:#7a5410">Traction control</div><div class="chip in d3" style="color:var(--red);border-color:#7a1f2b">ABS</div><div class="chip in d4" style="color:var(--lime);border-color:#2b6a2c">Fault recovery</div></div></div>
+ <div class="foot in d5">REAL GAME · REAL QNX ECUS · PEDAL INPUT AUTOMATED FOR THIS RECORDING</div></div>
+<!-- 112-120 results -->
+<div class="scene" id="b0"><div class="kick in">Real-time you can prove</div>
+ <div class="stats">
+  <div class="stat in d1"><div class="v" style="color:var(--cyan)"><span data-to="0.6" data-dec="1">0</span><span class="u">ms</span></div><div class="l">game → QNX ECUs → game<br>closed-loop round trip</div></div>
+  <div class="stat in d2"><div class="v" style="color:var(--lime)"><span data-to="0" data-dec="0">0</span></div><div class="l">deadline misses<br>in a clean run</div></div>
+  <div class="stat in d3"><div class="v" style="color:var(--mag)"><span data-to="150" data-dec="0">0</span><span class="u">ms</span></div><div class="l">fault → detected →<br>ECU running again</div></div>
+ </div><div class="foot in d4">QEMU x86_64 VM · QNX SDP 8.0 · measured on a laptop under load</div></div>
+<!-- 120-128 close -->
+<div class="scene" id="b1"><div class="stack"><div class="kick in">Process isolation · watchdog · fail-safe defaults</div><div class="huge in d1" style="font-size:170px">APEX</div>
+ <div class="h2 in d2" style="font-weight:500;color:#cfe0fa">Built on <span class="grad">QNX</span>, the OS behind 275 million cars.</div>
+ <div class="sub in d3" style="font-size:26px;margin-top:10px">Game: APEX FORMULA by BridgeMind (MIT) · ECUs, bus, bridge, dashboard: original work (Apache-2.0)</div></div></div>
+<div id="bar"></div>
+<script>
+const $=id=>document.getElementById(id);
+const S=[['a0',0,5],['a1',5,11],['a2',11,22],['a3',22,31],['a4',31,38],['b0',112,120],['b1',120,128]];
+let t0=null;window.startVideo=(o=0)=>{t0=performance.now()-o*1000};
+const a=$('arch'),paths=[[200,150,585,300],[585,300,930,300],[930,300,1245,140],[1245,140,930,300],[1555,140,930,300],[1245,320,930,300],[1555,320,1000,300],[585,300,200,470],[930,160,930,280]];
+const P=paths.map((p,i)=>{const d=document.createElement('div');d.className='pk';a.appendChild(d);d._p=p;d._o=i*.11;return d});
+function tick(){requestAnimationFrame(tick);if(t0===null)return;const t=(performance.now()-t0)/1000;
+ S.forEach(([id,x,y])=>$(id).classList.toggle('on',t>=x&&t<y));
+ P.forEach(d=>{const f=((t*.5+d._o)%1),p=d._p;d.style.left=(p[0]+(p[2]-p[0])*f-8)+'px';d.style.top=(p[1]+(p[3]-p[1])*f-8)+'px';d.style.opacity=Math.sin(f*Math.PI)});
+ document.querySelectorAll('[data-to]').forEach(e=>{const s=t-114.2;const f=Math.min(1,Math.max(0,s/1.4)),k=1-Math.pow(1-f,3);e.textContent=(+e.dataset.to*k).toFixed(+e.dataset.dec)});
+ $('bar').style.width=(t<60?t/38*100:((t-112)/16*100))+'%'}
+tick();
+</script></body></html>
